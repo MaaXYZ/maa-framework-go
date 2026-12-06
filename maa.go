@@ -6,6 +6,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/buffer"
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 )
 
@@ -386,6 +387,66 @@ func SetDrawQuality(quality int32) error {
 func SetRecoImageCacheLimit(limit uint64) error {
 	if !setGlobalOption(native.MaaGlobalOption_RecoImageCacheLimit, unsafe.Pointer(&limit), unsafe.Sizeof(limit)) {
 		return ErrSetRecoImageCacheLimit
+	}
+	return nil
+}
+
+// SetRecoImageRaw selects whether to retain recognition input images.
+func SetRecoImageRaw(enabled bool) error {
+	if !setGlobalOption(native.MaaGlobalOption_RecoImageRaw, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
+		return errors.New("failed to set recognition raw image option")
+	}
+	return nil
+}
+
+// SetRecoImageDraws selects whether to generate and retain recognition annotations.
+func SetRecoImageDraws(enabled bool) error {
+	if !setGlobalOption(native.MaaGlobalOption_RecoImageDraws, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
+		return errors.New("failed to set recognition draw image option")
+	}
+	return nil
+}
+
+// SetRecoImageCacheBytes limits encoded recognition image bytes per tasker.
+// Zero disables new image caching. By default the byte budget is unlimited.
+func SetRecoImageCacheBytes(limit uintptr) error {
+	if !setGlobalOption(native.MaaGlobalOption_RecoImageCacheBytes, unsafe.Pointer(&limit), unsafe.Sizeof(limit)) {
+		return errors.New("failed to set recognition image cache byte limit")
+	}
+	return nil
+}
+
+// SetCaptureConfig includes effective pipeline configuration in recognition and action notifications.
+func SetCaptureConfig(enabled bool) error {
+	if !setGlobalOption(native.MaaGlobalOption_CaptureConfig, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
+		return errors.New("failed to set pipeline config capture")
+	}
+	return nil
+}
+
+// GetPluginList returns loaded library paths, including libraries retained after plugin shutdown.
+func GetPluginList() ([]string, error) {
+	list := buffer.NewStringListBuffer()
+	defer list.Destroy()
+	if !native.MaaGlobalGetPluginList(list.Handle()) {
+		return nil, errors.New("failed to get plugin list")
+	}
+	return list.GetAll(), nil
+}
+
+// FlushPlugins asks loaded plugins to flush buffered output. Call outside callbacks.
+func FlushPlugins() error {
+	if !native.MaaGlobalFlushPlugins() {
+		return errors.New("failed to flush plugins")
+	}
+	return nil
+}
+
+// ShutdownPlugins disables plugins and retains their libraries. Destroy all
+// framework objects first. It is safe to call this more than once.
+func ShutdownPlugins() error {
+	if !native.MaaGlobalShutdownPlugins() {
+		return errors.New("failed to shut down plugins")
 	}
 	return nil
 }

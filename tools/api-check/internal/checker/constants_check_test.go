@@ -54,6 +54,22 @@ type constantFamilyFixture struct {
 }
 
 var constantFamilyFixtures = map[string]constantFamilyFixture{
+	"linux.input": {
+		cHeader:  maaDefHeaderRel,
+		cSource:  "#define MaaLinuxInputMethod_None 0ULL\n#define MaaLinuxInputMethod_Libei 4ULL\n",
+		goSource: "type InputMethod uint64\nconst InputNone InputMethod = 0\nconst InputLibei InputMethod = 4\n",
+		goRemove: "InputLibei", cRemove: "#define MaaLinuxInputMethod_Libei",
+		cMismatchFrom: "#define MaaLinuxInputMethod_Libei 4ULL", cMismatchTo: "#define MaaLinuxInputMethod_Libei 5ULL",
+		cMissingInGoLogical: "Libei", goMissingInCLogical: "Libei", mismatchName: "Libei",
+	},
+	"linux.screencap": {
+		cHeader:  maaDefHeaderRel,
+		cSource:  "#define MaaLinuxScreencapMethod_None 0ULL\n#define MaaLinuxScreencapMethod_Weston 8ULL\n",
+		goSource: "type ScreencapMethod uint64\nconst ScreencapNone ScreencapMethod = 0\nconst ScreencapWeston ScreencapMethod = 8\n",
+		goRemove: "ScreencapWeston", cRemove: "#define MaaLinuxScreencapMethod_Weston",
+		cMismatchFrom: "#define MaaLinuxScreencapMethod_Weston 8ULL", cMismatchTo: "#define MaaLinuxScreencapMethod_Weston 9ULL",
+		cMissingInGoLogical: "Weston", goMissingInCLogical: "Weston", mismatchName: "Weston",
+	},
 	"gamepad.type": {
 		cHeader:  maaDefHeaderRel,
 		cSource:  "#define MaaGamepadType_Xbox360 0ULL\n#define MaaGamepadType_DualShock4 1ULL\n",

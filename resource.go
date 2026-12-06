@@ -841,6 +841,55 @@ func (r *Resource) Loaded() bool {
 	return native.MaaResourceLoaded(r.handle)
 }
 
+// GetLoadDetail returns diagnostics for a completed load. Pending, unknown
+// and cleared resource IDs return an error.
+func (r *Resource) GetLoadDetail(id int64) (*ResourceLoadingDetail, error) {
+	_, done, err := r.state.begin()
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	buf := buffer.NewStringBuffer()
+	defer buf.Destroy()
+	if !native.MaaResourceGetLoadDetail(r.handle, id, buf.Handle()) {
+		return nil, fmt.Errorf("resource load detail unavailable for %d", id)
+	}
+	var detail ResourceLoadingDetail
+	if err := unmarshalJSON([]byte(buf.Get()), &detail); err != nil {
+		return nil, err
+	}
+	return &detail, nil
+}
+
+// WeChatOCRConfig configures local SDK/runtime discovery. Explicit paths must
+// be absolute and RuntimeDir and OCRPath must be supplied together.
+type WeChatOCRConfig struct {
+	SDKPath            string   `json:"sdk_path,omitempty"`
+	RuntimeDir         string   `json:"runtime_dir,omitempty"`
+	OCRPath            string   `json:"ocr_path,omitempty"`
+	WorkerPath         string   `json:"worker_path,omitempty"`
+	TempDir            string   `json:"temp_dir,omitempty"`
+	Protocol           *uint32  `json:"protocol,omitempty"`
+	StartupTimeoutMS   *uint32  `json:"startup_timeout_ms,omitempty"`
+	RequestTimeoutMS   *uint32  `json:"request_timeout_ms,omitempty"`
+	MaxPendingRequests *uint32  `json:"max_pending_requests,omitempty"`
+	SearchRoots        []string `json:"search_roots,omitempty"`
+	ScanSystem         *bool    `json:"scan_system,omitempty"`
+}
+
+// ConfigureWeChatOCR configures a local resource before posting any loads.
+// A zero config enables automatic discovery. Resource.Clear resets the config.
+func (r *Resource) ConfigureWeChatOCR(config WeChatOCRConfig) error {
+	data, err := marshalJSON(config)
+	if err != nil {
+		return err
+	}
+	if len(data) == 0 {
+		return errors.New("empty WeChatOCR configuration")
+	}
+	return r.setOption(native.MaaResOption_WeChatOCR, unsafe.Pointer(&data[0]), uintptr(len(data)))
+}
+
 // GetHash returns the hash of the loaded resource content.
 // It fails while the hash is empty, for example on a newly created resource
 // that has never posted a load.

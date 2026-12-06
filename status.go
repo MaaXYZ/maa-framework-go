@@ -18,6 +18,8 @@ const (
 	// StatusFailure means the item completed with failure, matching
 	// MaaStatus_Failed.
 	StatusFailure Status = 4000
+	// StatusCancelled means an external stop interrupted or discarded the task.
+	StatusCancelled Status = 6000
 )
 
 // Invalid reports whether the status is StatusInvalid.
@@ -45,9 +47,12 @@ func (s Status) Failure() bool {
 	return s == StatusFailure
 }
 
-// Done reports whether the status is terminal (success or failure).
+// Cancelled reports whether the task was externally stopped.
+func (s Status) Cancelled() bool { return s == StatusCancelled }
+
+// Done reports whether the status is terminal.
 func (s Status) Done() bool {
-	return s.Success() || s.Failure()
+	return s.Success() || s.Failure() || s.Cancelled()
 }
 
 // String returns the human-readable representation of the Status. Unknown
@@ -65,6 +70,8 @@ func (s Status) String() string {
 		return "success"
 	case StatusFailure:
 		return "failure"
+	case StatusCancelled:
+		return "cancelled"
 	default:
 		return "invalid"
 	}

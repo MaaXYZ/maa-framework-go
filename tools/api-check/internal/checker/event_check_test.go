@@ -18,6 +18,7 @@ func (c *callback) handleRaw(handle uintptr, msg string, detail []byte) {
 const eventFixtureHeader = `#define MaaMsg_Node_Action_Starting ("Node.Action.Starting")
 #define MaaMsg_Node_Action_Succeeded ("Node.Action.Succeeded")
 #define MaaMsg_Node_Action_Failed ("Node.Action.Failed")
+#define MaaMsg_Node_Action_Cancelled ("Node.Action.Cancelled")
 `
 
 func TestEventCoverage(t *testing.T) {

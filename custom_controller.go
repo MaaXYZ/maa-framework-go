@@ -128,10 +128,12 @@ type CustomController interface {
 	GetInfo() (string, bool)
 }
 
+const customControllerABIVersion uint32 = 1 // MAA_CUSTOM_CONTROLLER_ABI_VERSION
+
 // MaaCustomControllerCallbacks is the purego mirror of the C
 // MaaCustomControllerCallbacks struct. Its field order and signatures must
 // match MaaCustomController.h exactly: the struct layout is the ABI that the
-// native MaaCustomControllerCreate reads.
+// native MaaCustomControllerCreateV2 copies.
 type MaaCustomControllerCallbacks struct {
 	Connect      uintptr
 	Connected    uintptr

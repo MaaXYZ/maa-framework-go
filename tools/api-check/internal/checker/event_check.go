@@ -142,8 +142,16 @@ func checkEventCoverage(repoRoot, headerDir string) ([]issue, error) {
 	issues := []issue{}
 	for _, name := range sortedPipelineKeys(events) {
 		event := events[name]
-		for _, status := range []string{"Starting", "Succeeded", "Failed"} {
-			msg := event + "." + status
+		suffixes := []string{".Starting", ".Succeeded", ".Failed"}
+		switch event {
+		case "Node.Transition":
+			suffixes = []string{""}
+		case "Tasker.Task", "Context.Task", "Node.PipelineNode", "Node.RecognitionNode", "Node.ActionNode",
+			"Node.NextList", "Node.Recognition", "Node.Action", "Node.WaitFreezes":
+			suffixes = append(suffixes, ".Cancelled")
+		}
+		for _, suffix := range suffixes {
+			msg := event + suffix
 			supported[msg] = true
 			if !messages[msg] {
 				issues = append(issues, issue{section: sectionEvents, message: "Go event message absent from C: " + msg})
@@ -154,6 +162,12 @@ func checkEventCoverage(repoRoot, headerDir string) ([]issue, error) {
 		}
 	}
 	for _, msg := range sortedPipelineKeys(messages) {
+		// Framework delivers these six notifications exclusively through the native
+		// plugin ABI. Resource, controller, and tasker sinks cannot receive them.
+		switch msg {
+		case "Resource.Created", "Resource.Destroying", "Controller.Created", "Controller.Destroying", "Tasker.Created", "Tasker.Destroying":
+			continue
+		}
 		if !supported[msg] {
 			issues = append(issues, issue{section: sectionEvents, message: "C event message missing in Go: " + msg})
 		}

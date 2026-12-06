@@ -234,9 +234,15 @@ func TestNewControllers_NativeCreateFailure(t *testing.T) {
 	})
 
 	t.Run("Custom", func(t *testing.T) {
-		old := native.MaaCustomControllerCreate
-		native.MaaCustomControllerCreate = func(unsafe.Pointer, uintptr) uintptr { return 0 }
-		defer func() { native.MaaCustomControllerCreate = old }()
+		old := native.MaaCustomControllerCreateV2
+		native.MaaCustomControllerCreateV2 = func(callbacks unsafe.Pointer, arg uintptr, version uint32, size uint64) uintptr {
+			require.Equal(t, unsafe.Pointer(customControllerCallbacksHandle), callbacks)
+			require.NotZero(t, arg)
+			require.EqualValues(t, 1, version)
+			require.EqualValues(t, unsafe.Sizeof(MaaCustomControllerCallbacks{}), size)
+			return 0
+		}
+		defer func() { native.MaaCustomControllerCreateV2 = old }()
 		ctrl, err := NewCustomController(&BlankController{})
 		require.Error(t, err)
 		require.Nil(t, ctrl)

@@ -47,6 +47,10 @@ func failJob(err error) (*Job, error) {
 	return newFailedJob(err), err
 }
 
+// ID returns the native job ID, or zero if submission failed. For a resource
+// load, pass this ID to Resource.GetLoadDetail after completion.
+func (j *Job) ID() int64 { return j.id }
+
 // Error reports why the job could not be submitted or used.
 func (j *Job) Error() error {
 	if j.err != nil {
@@ -104,7 +108,10 @@ func (j *Job) Failure() bool {
 	return j.Status().Failure()
 }
 
-// Done reports whether the job is done (either success or failure).
+// Cancelled reports whether an external stop cancelled this job.
+func (j *Job) Cancelled() bool { return j.Status().Cancelled() }
+
+// Done reports whether the job has reached a terminal status.
 func (j *Job) Done() bool {
 	return j.Status().Done()
 }
@@ -218,7 +225,10 @@ func (j *TaskJob) Failure() bool {
 	return j.Status().Failure()
 }
 
-// Done reports whether the job is done (either success or failure).
+// Cancelled reports whether an external stop cancelled this job.
+func (j *TaskJob) Cancelled() bool { return j.Status().Cancelled() }
+
+// Done reports whether the job has reached a terminal status.
 func (j *TaskJob) Done() bool {
 	return j.Status().Done()
 }
