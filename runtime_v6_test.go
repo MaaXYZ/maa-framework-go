@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 	"github.com/stretchr/testify/require"
 )
 
@@ -166,14 +167,27 @@ func TestV6EventSuffix(t *testing.T) {
 }
 
 func TestCustomControllerLibraryValidation(t *testing.T) {
+	// The native call is the boundary to the dynamic loader. Invalid C strings
+	// must fail even when native code would accept the prefix before the NUL.
+	calls := 0
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateFromLibrary, func(path, config string) uintptr {
+		calls++
+		require.Equal(t, "library", path)
+		require.Equal(t, "{}", config)
+		return 0
+	})
 	for _, tc := range []struct{ path, config string }{
 		{"", "{}"},
 		{"library\x00suffix", "{}"},
 		{"library", "{}\x00suffix"},
-		{filepath.Join(t.TempDir(), "absent"), ""},
 	} {
 		ctrl, err := NewCustomControllerFromLibrary(tc.path, tc.config)
 		require.Error(t, err)
 		require.Nil(t, ctrl)
 	}
+	require.Zero(t, calls)
+	ctrl, err := NewCustomControllerFromLibrary("library", "")
+	require.Error(t, err)
+	require.Nil(t, ctrl)
+	require.Equal(t, 1, calls)
 }

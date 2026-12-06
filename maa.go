@@ -29,6 +29,8 @@ var (
 	ErrSetDrawQuality = errors.New("failed to set draw quality")
 	// ErrSetRecoImageCacheLimit is returned when SetRecoImageCacheLimit fails at the native layer.
 	ErrSetRecoImageCacheLimit = errors.New("failed to set recognition image cache limit")
+	// ErrNotInitialized indicates that an operation requires loaded native libraries.
+	ErrNotInitialized = errors.New("maa: library is not initialized")
 	// ErrLoadPlugin is returned when LoadPlugin cannot load any plugin for the given path.
 	ErrLoadPlugin = errors.New("failed to load plugin")
 	// ErrEmptyLogDir is returned by SetLogDir when the path is empty.
@@ -253,7 +255,7 @@ func Init(opts ...InitOption) (err error) {
 
 	if cfg.PluginPaths != nil {
 		for _, path := range *cfg.PluginPaths {
-			if err := LoadPlugin(path); err != nil {
+			if err := loadPlugin(path); err != nil {
 				return err
 			}
 		}
@@ -286,7 +288,9 @@ func IsInited() bool {
 // blocked for the rest of the process, even after AgentServerJoin or
 // AgentServerShutDown, because native thread exit cannot be confirmed.
 // Calls to Init and Release are serialized.
-// Other MAA-related functions must not run concurrently with Init or Release.
+// Plugin operations and recognition observation settings hold the library while
+// they execute and return ErrNotInitialized when it is unavailable. Serialize
+// other MAA-related operations with Init and Release.
 // If unloading fails, IsInited becomes false; call Release again to retry
 // cleanup before calling Init.
 // On Windows, Release does not restore the DLL search configuration changed
@@ -391,41 +395,55 @@ func SetRecoImageCacheLimit(limit uint64) error {
 	return nil
 }
 
-// SetRecoImageRaw selects whether to retain recognition input images.
-func SetRecoImageRaw(enabled bool) error {
-	if !setGlobalOption(native.MaaGlobalOption_RecoImageRaw, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
-		return errors.New("failed to set recognition raw image option")
+// acquireLibrary holds a read lock across a global operation, including any
+// temporary native buffer cleanup. Release takes the matching write lock.
+func acquireLibrary() error {
+	lifecycleMu.RLock()
+	if !inited {
+		lifecycleMu.RUnlock()
+		return ErrNotInitialized
 	}
 	return nil
 }
 
-// SetRecoImageDraws selects whether to generate and retain recognition annotations.
-func SetRecoImageDraws(enabled bool) error {
-	if !setGlobalOption(native.MaaGlobalOption_RecoImageDraws, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
-		return errors.New("failed to set recognition draw image option")
+func setObservationOption(key native.MaaGlobalOption, value unsafe.Pointer, size uintptr) error {
+	if err := acquireLibrary(); err != nil {
+		return err
+	}
+	defer lifecycleMu.RUnlock()
+	if !setGlobalOption(key, value, size) {
+		return fmt.Errorf("failed to set observation option %d", key)
 	}
 	return nil
+}
+
+// SetRecoImageRaw selects whether to retain recognition input images.
+func SetRecoImageRaw(enabled bool) error {
+	return setObservationOption(native.MaaGlobalOption_RecoImageRaw, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled))
+}
+
+// SetRecoImageDraws selects whether to generate and retain recognition annotations.
+func SetRecoImageDraws(enabled bool) error {
+	return setObservationOption(native.MaaGlobalOption_RecoImageDraws, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled))
 }
 
 // SetRecoImageCacheBytes limits encoded recognition image bytes per tasker.
 // Zero disables new image caching. By default the byte budget is unlimited.
 func SetRecoImageCacheBytes(limit uintptr) error {
-	if !setGlobalOption(native.MaaGlobalOption_RecoImageCacheBytes, unsafe.Pointer(&limit), unsafe.Sizeof(limit)) {
-		return errors.New("failed to set recognition image cache byte limit")
-	}
-	return nil
+	return setObservationOption(native.MaaGlobalOption_RecoImageCacheBytes, unsafe.Pointer(&limit), unsafe.Sizeof(limit))
 }
 
 // SetCaptureConfig includes effective pipeline configuration in recognition and action notifications.
 func SetCaptureConfig(enabled bool) error {
-	if !setGlobalOption(native.MaaGlobalOption_CaptureConfig, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled)) {
-		return errors.New("failed to set pipeline config capture")
-	}
-	return nil
+	return setObservationOption(native.MaaGlobalOption_CaptureConfig, unsafe.Pointer(&enabled), unsafe.Sizeof(enabled))
 }
 
 // GetPluginList returns loaded library paths, including libraries retained after plugin shutdown.
 func GetPluginList() ([]string, error) {
+	if err := acquireLibrary(); err != nil {
+		return nil, err
+	}
+	defer lifecycleMu.RUnlock()
 	list := buffer.NewStringListBuffer()
 	defer list.Destroy()
 	if !native.MaaGlobalGetPluginList(list.Handle()) {
@@ -436,6 +454,10 @@ func GetPluginList() ([]string, error) {
 
 // FlushPlugins asks loaded plugins to flush buffered output. Call outside callbacks.
 func FlushPlugins() error {
+	if err := acquireLibrary(); err != nil {
+		return err
+	}
+	defer lifecycleMu.RUnlock()
 	if !native.MaaGlobalFlushPlugins() {
 		return errors.New("failed to flush plugins")
 	}
@@ -445,6 +467,10 @@ func FlushPlugins() error {
 // ShutdownPlugins disables plugins and retains their libraries. Destroy all
 // framework objects first. It is safe to call this more than once.
 func ShutdownPlugins() error {
+	if err := acquireLibrary(); err != nil {
+		return err
+	}
+	defer lifecycleMu.RUnlock()
 	if !native.MaaGlobalShutdownPlugins() {
 		return errors.New("failed to shut down plugins")
 	}
@@ -460,6 +486,15 @@ func ShutdownPlugins() error {
 // plugin loads. Plugins in the "plugins" directory next to the MaaFramework
 // library are loaded automatically when the library itself is loaded.
 func LoadPlugin(path string) error {
+	if err := acquireLibrary(); err != nil {
+		return err
+	}
+	defer lifecycleMu.RUnlock()
+	return loadPlugin(path)
+}
+
+// Init also calls loadPlugin while holding the lifecycle write lock.
+func loadPlugin(path string) error {
 	if !native.MaaGlobalLoadPlugin(path) {
 		return ErrLoadPlugin
 	}
