@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos"
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,21 +36,66 @@ func TestNewHarmonyOSController_Validation(t *testing.T) {
 }
 
 func TestNewHarmonyOSController_NativeLifecycle(t *testing.T) {
-	// Construction must not try to run HDC, including with the default config.
+	postConnection := native.MaaControllerPostConnection
+	var connectHandles []uintptr
+	replaceNativeForTest(t, &native.MaaControllerPostConnection, func(handle uintptr) int64 {
+		connectHandles = append(connectHandles, handle)
+		return postConnection(handle)
+	})
 	before := liveNativeObjects.Load()
 	ctrl, err := NewHarmonyOSController(filepath.Join(t.TempDir(), "missing-hdc"), "test-device", harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, ctrl.Destroy()) })
+	require.Empty(t, connectHandles, "construction must not submit a connection job, even if that job would fail")
 	require.False(t, ctrl.Connected())
 	require.Equal(t, before+1, liveNativeObjects.Load())
 
 	job, err := ctrl.PostConnect()
 	require.NoError(t, err)
+	require.Equal(t, []uintptr{ctrl.handle}, connectHandles)
 	require.True(t, job.Wait().Failure())
 	require.False(t, ctrl.Connected())
 	require.NoError(t, ctrl.Destroy())
 	require.NoError(t, ctrl.Destroy())
 	require.Equal(t, before, liveNativeObjects.Load())
+}
+
+func TestNewHarmonyOSControllerWithOptions_Methods(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		opts    []HarmonyOSControllerOption
+		capture harmonyos.ScreencapMethod
+		input   harmonyos.InputMethod
+	}{
+		{name: "defaults", capture: harmonyos.ScreencapDefault, input: harmonyos.InputDefault},
+		{
+			name: "overrides",
+			opts: []HarmonyOSControllerOption{
+				WithHarmonyOSScreencapMethod(harmonyos.ScreencapSnapshotDisplayAndRecv),
+				nil,
+				WithHarmonyOSScreencapMethod(harmonyos.ScreencapScreenCap),
+				WithHarmonyOSInputMethod(harmonyos.InputNone),
+			},
+			capture: harmonyos.ScreencapScreenCap,
+			input:   harmonyos.InputNone,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			create := native.MaaHarmonyOSControllerCreate
+			replaceNativeForTest(t, &native.MaaHarmonyOSControllerCreate, func(path, serial string, capture, input uint64, config, agentPath string) uintptr {
+				require.Equal(t, "hdc", path)
+				require.Equal(t, "test-device", serial)
+				require.Equal(t, uint64(tc.capture), capture)
+				require.Equal(t, uint64(tc.input), input)
+				require.Equal(t, "{}", config)
+				require.Empty(t, agentPath)
+				return create(path, serial, capture, input, config, agentPath)
+			})
+			ctrl, err := NewHarmonyOSControllerWithOptions("hdc", "test-device", tc.opts...)
+			require.NoError(t, err)
+			require.NoError(t, ctrl.Destroy())
+		})
+	}
 }
 
 func TestNewHarmonyOSController_FakeHDC(t *testing.T) {
@@ -58,12 +104,14 @@ func TestNewHarmonyOSController_FakeHDC(t *testing.T) {
 		t.Skip("set MAA_TEST_FAKE_HDC to MaaFramework's MaaHarmonyOSFakeHdc test executable")
 	}
 	const scenario = "auto_single"
+	root := filepath.Join(t.TempDir(), scenario)
 	t.Setenv("MAA_FAKE_HDC_SCENARIO", scenario)
-	t.Setenv("MAA_FAKE_HDC_ROOT", filepath.Join(t.TempDir(), scenario))
+	t.Setenv("MAA_FAKE_HDC_ROOT", root)
 
-	ctrl, err := NewHarmonyOSController(path, "", harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
+	ctrl, err := NewHarmonyOSControllerWithOptions(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, ctrl.Destroy()) })
+	require.NoFileExists(t, filepath.Join(root, "argv.jsonl"), "construction must not launch HDC")
 	job, err := ctrl.PostConnect()
 	require.NoError(t, err)
 	require.True(t, job.Wait().Success())

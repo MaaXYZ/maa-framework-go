@@ -9,11 +9,12 @@ Use an SDK from MaaFramework `v6.1.0-beta.1` or a newer compatible release. Keep
 Install HDC on your desktop host and supply its executable path. MaaFramework does not bundle HDC. An empty serial selects a target only when `hdc list targets` returns exactly one device.
 
 ```go
-ctrl, err := maa.NewHarmonyOSController(hdcPath, serial,
-	harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
+ctrl, err := maa.NewHarmonyOSControllerWithOptions(hdcPath, serial)
 ```
 
-Import `github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos` for the method flags. The default capture setting tries `snapshot_display` and falls back to `screenCap`. `config` must be a JSON object, with `""` treated as `"{}"`. `config` and `agentPath` are reserved and do not configure command templates or launch a device-side agent. Independent touch down/move/up and key down/up are unsupported. See the [native HDC methods](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.1/docs/en_us/2.4-ControlMethods.md#harmonyos).
+The default capture setting tries `snapshot_display` and falls back to `screenCap`. To select a specific method, pass an option such as `maa.WithHarmonyOSScreencapMethod(harmonyos.ScreencapScreenCap)`. Import `github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos` for the method flags.
+
+The full `NewHarmonyOSController` constructor also accepts `config` and `agentPath`. `config` must be a JSON object, with `""` treated as `"{}"`. Both arguments are reserved and do not configure command templates or launch a device-side agent. Independent touch down/move/up and key down/up are unsupported. See the [native HDC methods](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.1/docs/en_us/2.4-ControlMethods.md#harmonyos).
 
 ## IPC Providers and Windows child desktops
 

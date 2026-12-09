@@ -9,11 +9,12 @@
 请在桌面宿主机安装 HDC，并传入其可执行文件路径。MaaFramework 不附带 HDC。序列号留空时，仅在 `hdc list targets` 恰好返回一台设备的情况下自动选择。
 
 ```go
-ctrl, err := maa.NewHarmonyOSController(hdcPath, serial,
-	harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
+ctrl, err := maa.NewHarmonyOSControllerWithOptions(hdcPath, serial)
 ```
 
-截图和输入方式的标志位位于 `github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos`。默认优先用 `snapshot_display` 截图，失败后回退到 `screenCap`。`config` 必须是 JSON 对象，可用空字符串表示默认值 `"{}"`。`config` 和 `agentPath` 均为保留参数，不用于自定义命令模板或启动设备端代理。不支持独立的触摸按下、移动、抬起及键盘按下、抬起。参见 [原生控制方式](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.1/docs/zh_cn/2.4-控制方式说明.md#harmonyos)。
+默认优先用 `snapshot_display` 截图，失败后回退到 `screenCap`。如需指定方式，可传入 `maa.WithHarmonyOSScreencapMethod(harmonyos.ScreencapScreenCap)` 等选项。截图和输入方式的标志位位于 `github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos`。
+
+完整构造器 `NewHarmonyOSController` 还接受 `config` 和 `agentPath`。`config` 必须是 JSON 对象，可用空字符串表示默认值 `"{}"`。两个参数均为保留参数，不用于自定义命令模板或启动设备端代理。不支持独立的触摸按下、移动、抬起及键盘按下、抬起。参见 [原生控制方式](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.1/docs/zh_cn/2.4-控制方式说明.md#harmonyos)。
 
 ## IPC Provider 与 Windows 子桌面
 
