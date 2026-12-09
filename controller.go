@@ -821,15 +821,21 @@ func (c *Controller) PostInputText(text string) (*Job, error) {
 	return newJob(id, c.status, c.wait, c.state), nil
 }
 
-// PostStartApp posts a start app.
+// PostStartApp posts a request to start an app. For the bundled Windows IPC
+// Provider, intent is a Windows command line in the child session. Quote
+// executable paths that contain spaces.
 // It returns an error and a terminal-failed job when the request cannot
-// be submitted, for example when the underlying object is closed.
+// be submitted, including when intent contains NUL. Use [Job.Wait] to check
+// whether the app was started, which does not guarantee its UI is ready.
 func (c *Controller) PostStartApp(intent string) (*Job, error) {
 	_, done, useErr := c.state.begin()
 	if useErr != nil {
 		return failJob(useErr)
 	}
 	defer done()
+	if strings.IndexByte(intent, 0) >= 0 {
+		return failJob(errors.New("start app intent must not contain NUL"))
+	}
 
 	id := native.MaaControllerPostStartApp(c.handle, intent)
 	if id == 0 {
@@ -838,15 +844,20 @@ func (c *Controller) PostStartApp(intent string) (*Job, error) {
 	return newJob(id, c.status, c.wait, c.state), nil
 }
 
-// PostStopApp posts a stop app.
+// PostStopApp posts a request to stop an app. For the bundled Windows IPC
+// Provider, intent is an executable name such as Example.exe, not a path.
 // It returns an error and a terminal-failed job when the request cannot
-// be submitted, for example when the underlying object is closed.
+// be submitted, including when intent contains NUL. Use [Job.Wait] to check
+// whether the operation succeeded.
 func (c *Controller) PostStopApp(intent string) (*Job, error) {
 	_, done, useErr := c.state.begin()
 	if useErr != nil {
 		return failJob(useErr)
 	}
 	defer done()
+	if strings.IndexByte(intent, 0) >= 0 {
+		return failJob(errors.New("stop app intent must not contain NUL"))
+	}
 
 	id := native.MaaControllerPostStopApp(c.handle, intent)
 	if id == 0 {
