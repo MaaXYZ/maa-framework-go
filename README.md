@@ -39,7 +39,7 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 
 ## Features
 
-- **Cross-platform Controllers** - ADB, iOS, Win32, Linux, macOS, PlayCover, and Android Native
+- **Cross-platform Controllers** - ADB, HarmonyOS (HDC), iOS, Win32, Linux, macOS, PlayCover, Android Native, and IPC
 - **Recording and Replay** - Capture controller operations to JSONL, then replay them for debugging and regression testing
 - **Virtual Gamepad Controller** (Windows only) - Gamepad automation via ViGEm
 - **Toolkit Utilities** - Find ADB and iOS devices and desktop windows; manage macOS automation permissions
@@ -54,7 +54,7 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 - **Go 1.25 or later**
 - **MaaFramework** - Tracks the latest MaaFramework release, including prereleases; compatibility with older releases is not guaranteed. The header badge records the MaaFramework release that passed unit tests before this binding's latest release; it is a tested baseline, not a version requirement.
 
-On the development branch, use the complete MaaFramework 6.0 SDK, including `MaaControlUnit` and the selected backends. Upgrade AgentClient and AgentServer together for protocol v9. After an external stop, `job.Cancelled()` reports the final status for interrupted and queued tasks. In task event handlers, read `TaskerTaskDetail.Status` because the native runtime can emit a legacy terminal event name.
+On the development branch, use a complete MaaFramework SDK starting at `v6.1.0-beta.1`, including `MaaControlUnit` and the selected backends. The new HarmonyOS, IPC, and Windows child-session symbols are required during `Init` on every platform. Upgrade AgentClient and AgentServer together for protocol v9. After an external stop, `job.Cancelled()` reports the final status for interrupted and queued tasks. In task event handlers, read `TaskerTaskDetail.Status` because the native runtime can emit a legacy terminal event name.
 
 ## Installation
 
@@ -162,6 +162,7 @@ For more examples, see the [examples](examples) directory:
 - [Runtime library loading](docs/en/guides/library-loading.md)
 - [Android build guide](docs/en/guides/android.md)
 - [iOS device discovery and control](docs/en/guides/ios.md)
+- [HarmonyOS HDC and IPC controllers](docs/en/guides/harmonyos-and-ipc.md)
 - [Frequently asked questions](docs/en/guides/faq.md)
 - Migration guides: [v3 to v4](docs/en/migration/from-v3.md), [beta.18 to beta.19](docs/en/migration/from-v4.0.0-beta.18.md), [beta.19 to v4](docs/en/migration/from-v4.0.0-beta.19.md).
 - [Changelog](CHANGELOG.md)

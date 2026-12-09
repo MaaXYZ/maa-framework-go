@@ -5,7 +5,7 @@
 - `internal/native` registered C symbols in the `[]Entry` tables consumed by `Library.entries`
 - exported C functions in header files
 - `CustomController` interface vs `MaaCustomControllerCallbacks`
-- controller method enums/constants in `controller/adb`, `controller/win32`, and `controller/macos` vs `MaaDef.h`
+- controller method enums/constants in `controller/adb`, `controller/win32`, `controller/macos`, `controller/linux`, `controller/ios`, and `controller/harmonyos` vs `MaaDef.h`
 - callback typedefs, custom-controller struct layout, callback bindings, and trampoline signatures
 - gamepad codes/types, controller features, status/log levels, native options, inference constants, and macOS permissions
 - event message constants and dispatch vs `MaaMsg.h`
@@ -43,7 +43,7 @@ It checks both symbol coverage and function signatures.
   - report Go method missing in C
   - report value mismatch for same method name
 - Constant coverage:
-  - compare the 17 additional constant families listed above in both directions, keeping aliases distinct
+  - compare the configured additional constant families in both directions, keeping aliases distinct
   - evaluate Go constants with `go/types`, preserving conversions, widths, dependencies, and `iota`
   - evaluate C macros/enums with integer promotions, unsigned wrapping, casts, and integer division
   - reject unknown dependencies, ambiguous names, and empty families; C `long` literal suffixes are unsupported because their width differs by platform

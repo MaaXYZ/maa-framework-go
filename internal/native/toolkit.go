@@ -148,6 +148,13 @@ var (
 	MaaToolkitPortalHelperSetRestoreToken   func(helper uintptr, token string)
 )
 
+// Windows child-session Provider functions. Starting the Provider writes its
+// connection descriptor to an existing MaaStringBuffer.
+var (
+	MaaToolkitWin32ChildSessionStartProvider func(connection uintptr) uintptr
+	MaaToolkitWin32ChildSessionDestroy       func(session uintptr)
+)
+
 // macOS permission functions taking a MaaMacOSPermission value. They are
 // only effective on macOS; on other platforms they log and return false.
 // CheckPermission reports whether the permission is granted;
@@ -212,6 +219,8 @@ var toolkitEntries = []Entry{
 	{&MaaToolkitPortalHelperGetPipeWireNodeID, "MaaToolkitPortalHelperGetPipeWireNodeID"},
 	{&MaaToolkitPortalHelperGetRestoreToken, "MaaToolkitPortalHelperGetRestoreToken"},
 	{&MaaToolkitPortalHelperSetRestoreToken, "MaaToolkitPortalHelperSetRestoreToken"},
+	{&MaaToolkitWin32ChildSessionStartProvider, "MaaToolkitWin32ChildSessionStartProvider"},
+	{&MaaToolkitWin32ChildSessionDestroy, "MaaToolkitWin32ChildSessionDestroy"},
 	{&MaaToolkitMacOSCheckPermission, "MaaToolkitMacOSCheckPermission"},
 	{&MaaToolkitMacOSRequestPermission, "MaaToolkitMacOSRequestPermission"},
 	{&MaaToolkitMacOSRevealPermissionSettings, "MaaToolkitMacOSRevealPermissionSettings"},

@@ -1009,7 +1009,8 @@ func (c *Controller) PostScroll(dx, dy int32) (*Job, error) {
 
 // PostInactive posts an inactive request to restore controller/window state.
 // For Win32 controllers this restores window position (removes topmost) and unblocks user input.
-// For other controllers this is a no-op that typically succeeds.
+// HarmonyOS controllers attempt to clean up temporary files without disconnecting.
+// IPC controllers forward the request to their Provider.
 // It returns an error and a terminal-failed job when the request cannot
 // be submitted, for example when the underlying object is closed.
 func (c *Controller) PostInactive() (*Job, error) {
@@ -1027,8 +1028,9 @@ func (c *Controller) PostInactive() (*Job, error) {
 }
 
 // PostShell posts a shell command.
-// Supported by ADB controllers and by custom controllers that implement the
-// Shell method; for other controller types the action fails.
+// Supported by ADB, HarmonyOS, and custom controllers that implement the Shell
+// method; for other controller types the action fails. On HarmonyOS, success
+// means that HDC completed, not necessarily that the device command succeeded.
 // The timeout is passed to the native API in milliseconds: a negative timeout
 // waits indefinitely, and zero returns immediately. No default applies, as the
 // Go wrapper always passes an explicit value.

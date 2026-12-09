@@ -39,7 +39,7 @@
 
 ## 特性
 
-- **跨平台控制器** - ADB、iOS、Win32、Linux、macOS、PlayCover 与 Android Native
+- **跨平台控制器** - ADB、HarmonyOS（HDC）、iOS、Win32、Linux、macOS、PlayCover、Android Native 与 IPC
 - **录制与回放** - 将控制器操作记录为 JSONL，并用于调试与回归测试
 - **虚拟手柄控制器**（仅 Windows）- 通过 ViGEm 实现手柄自动化
 - **Toolkit 工具能力** - 发现 ADB、iOS 设备和桌面窗口，管理 macOS 自动化权限
@@ -54,7 +54,7 @@
 - **Go 1.25 及以上**
 - **MaaFramework** - 本绑定跟踪最新的 MaaFramework 版本（包括预发布版），不保证兼容更早的版本。头部徽章记录的是本绑定发布前通过单元测试的 MaaFramework 版本，是验证基线，不是版本要求。
 
-开发分支需要完整的 MaaFramework 6.0 SDK，包括 `MaaControlUnit` 和使用的后端。AgentClient 和 AgentServer 需一并升级到协议 v9。外部停止后，可通过 `job.Cancelled()` 判断运行中和排队的任务是否已取消。任务终态回调仍可能使用旧事件名，请读取 `TaskerTaskDetail.Status` 获取实际状态。
+开发分支需要完整的 MaaFramework SDK，最低为 `v6.1.0-beta.1`，包括 `MaaControlUnit` 和使用的后端。所有平台的 `Init` 均要求新的 HarmonyOS、IPC 和 Windows 子会话符号。AgentClient 和 AgentServer 需一并升级到协议 v9。外部停止后，可通过 `job.Cancelled()` 判断运行中和排队的任务是否已取消。任务终态回调仍可能使用旧事件名，请读取 `TaskerTaskDetail.Status` 获取实际状态。
 
 ## 安装
 
@@ -162,6 +162,7 @@ fmt.Println(detail)
 - [运行时库加载](docs/zh/guides/library-loading.md)
 - [Android 构建指南](docs/zh/guides/android.md)
 - [iOS 设备发现与控制](docs/zh/guides/ios.md)
+- [HarmonyOS HDC 与 IPC 控制器](docs/zh/guides/harmonyos-and-ipc.md)
 - [常见问题](docs/zh/guides/faq.md)
 - 迁移指南：[v3 → v4](docs/zh/migration/from-v3.md)、[beta.18 → beta.19](docs/zh/migration/from-v4.0.0-beta.18.md)、[beta.19 → v4](docs/zh/migration/from-v4.0.0-beta.19.md)。
 - [变更记录](CHANGELOG.md)
