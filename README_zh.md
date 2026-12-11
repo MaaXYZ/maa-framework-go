@@ -54,8 +54,6 @@
 - **Go 1.25 及以上**
 - **MaaFramework** - 本绑定跟踪最新的 MaaFramework 版本（包括预发布版），不保证兼容更早的版本。头部徽章记录的是本绑定发布前通过单元测试的 MaaFramework 版本，是验证基线，不是版本要求。
 
-开发分支需要完整的 MaaFramework 6.0 SDK，包括 `MaaControlUnit` 和使用的后端。AgentClient 和 AgentServer 需一并升级到协议 v9。外部停止后，可通过 `job.Cancelled()` 判断运行中和排队的任务是否已取消。任务终态回调仍可能使用旧事件名，请读取 `TaskerTaskDetail.Status` 获取实际状态。
-
 ## 安装
 
 ### 1. 安装 Go 包
