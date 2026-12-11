@@ -163,7 +163,8 @@ func NewLinuxController(configJson string) (*Controller, error) {
 // NewMacOSController creates a macOS controller for native macOS applications.
 // windowID is the CGWindowID of the target window (0 for desktop).
 // screencapMethod is the macOS screencap method to use.
-// inputMethod is the macOS input method to use.
+// inputMethod is the macOS input method to use. With [macos.InputGesture],
+// it supports experimental background gestures for native iOS apps on macOS.
 //
 // Note: Requires Screen Recording permission for screencap.
 // Input simulation requires Accessibility permission.

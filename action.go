@@ -1127,8 +1127,7 @@ func (p *ShellParam) UnmarshalJSON(data []byte) error {
 
 // ActShell creates a Shell action with the given command.
 // To specify a timeout, set the returned action's Param to a ShellParam with ShellTimeout.
-// Only controllers that support shell commands (in practice, ADB controllers) can run it;
-// other controller types fail.
+// Only ADB, HarmonyOS, and custom controllers that implement Shell can run it.
 // The output of the command can be obtained in the action detail by MaaTaskerGetActionDetail.
 func ActShell(cmd string) *Action {
 	return &Action{Type: ActionTypeShell, Param: &ShellParam{Cmd: cmd}}

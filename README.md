@@ -56,6 +56,8 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 
 On the development branch, use a complete MaaFramework SDK starting at `v6.1.0-beta.1`, including `MaaControlUnit` and the selected backends. The new HarmonyOS, IPC, and Windows child-session symbols are required during `Init` on every platform. Upgrade AgentClient and AgentServer together for protocol v9. After an external stop, `job.Cancelled()` reports the final status for interrupted and queued tasks. In task event handlers, read `TaskerTaskDetail.Status` because the native runtime can emit a legacy terminal event name.
 
+For native iOS apps running directly on macOS without PlayCover, pass `macos.InputGesture` to `NewMacOSController` with MaaFramework `v6.1.0-beta.2` or later. This experimental mode supports background gestures with contact 0 only. It requires Accessibility permission and does not support scrolling or hover-only movement. See the [native gesture mode documentation](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.2/docs/en_us/2.4-ControlMethods.md#macos-input).
+
 ## Installation
 
 ### 1. Install Go Package

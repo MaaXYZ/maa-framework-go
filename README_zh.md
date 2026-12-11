@@ -56,6 +56,8 @@
 
 开发分支需要完整的 MaaFramework SDK，最低为 `v6.1.0-beta.1`，包括 `MaaControlUnit` 和使用的后端。所有平台的 `Init` 均要求新的 HarmonyOS、IPC 和 Windows 子会话符号。AgentClient 和 AgentServer 需一并升级到协议 v9。外部停止后，可通过 `job.Cancelled()` 判断运行中和排队的任务是否已取消。任务终态回调仍可能使用旧事件名，请读取 `TaskerTaskDetail.Status` 获取实际状态。
 
+对于直接在 macOS 上运行、不经过 PlayCover 的原生 iOS 应用，可在 MaaFramework `v6.1.0-beta.2` 或更新版本上将 `macos.InputGesture` 传给 `NewMacOSController`。此实验模式支持后台手势，仅接受触点 0，需要辅助功能权限，不支持滚动或仅悬停的移动。参见[原生手势模式说明](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.2/docs/zh_cn/2.4-控制方式说明.md#macos-input)。
+
 ## 安装
 
 ### 1. 安装 Go 包

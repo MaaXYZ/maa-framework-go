@@ -155,6 +155,23 @@ func TestController_SetMouseLockFollow_NonWin32Fails(t *testing.T) {
 	require.Error(t, ctrl.SetMouseLockFollow(false))
 }
 
+func TestNewMacOSController_GestureMethod(t *testing.T) {
+	var called bool
+	replaceNativeForTest(t, &native.MaaMacOSControllerCreate, func(windowID uint32, screencap native.MaaMacOSScreencapMethod, input native.MaaMacOSInputMethod) uintptr {
+		called = true
+		require.Equal(t, uint32(42), windowID)
+		require.Equal(t, native.MaaMacOSScreencapMethod_ScreenCaptureKit, screencap)
+		require.Equal(t, native.MaaMacOSInputMethod(4), input)
+		require.Equal(t, native.MaaMacOSInputMethod_Gesture, input)
+		return 0
+	})
+
+	ctrl, err := NewMacOSController(42, macos.ScreencapScreenCaptureKit, macos.InputGesture)
+	require.True(t, called)
+	require.Error(t, err)
+	require.Nil(t, ctrl)
+}
+
 // TestNewControllers_NativeCreateFailure pins the constructor failure
 // contract: when native creation returns a null handle, every constructor
 // reports an error and returns a nil controller.

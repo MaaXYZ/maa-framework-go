@@ -269,6 +269,7 @@ const (
 	MaaMacOSInputMethod_None        MaaMacOSInputMethod = 0
 	MaaMacOSInputMethod_GlobalEvent MaaMacOSInputMethod = 1
 	MaaMacOSInputMethod_PostToPid   MaaMacOSInputMethod = 1 << 1
+	MaaMacOSInputMethod_Gesture     MaaMacOSInputMethod = 1 << 2
 )
 
 // NOTE: MaaDbgControllerCreate is intentionally NOT implemented in the Go binding.
