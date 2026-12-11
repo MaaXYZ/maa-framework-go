@@ -27,6 +27,11 @@ func TestEvent_String(t *testing.T) {
 			expect: "Tasker.Task",
 		},
 		{
+			name:   "ContextTask",
+			event:  EventContextTask,
+			expect: "Context.Task",
+		},
+		{
 			name:   "NodePipelineNode",
 			event:  EventNodePipelineNode,
 			expect: "Node.PipelineNode",
@@ -55,6 +60,11 @@ func TestEvent_String(t *testing.T) {
 			name:   "NodeAction",
 			event:  EventNodeAction,
 			expect: "Node.Action",
+		},
+		{
+			name:   "NodeTransition",
+			event:  EventNodeTransition,
+			expect: "Node.Transition",
 		},
 		{
 			name:   "NodeWaitFreezes",
