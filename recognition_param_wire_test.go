@@ -90,3 +90,21 @@ func TestTemplateMatchParam_TemplateThresholdJSON(t *testing.T) {
 		require.Equal(t, before, seeded)
 	})
 }
+
+func TestOCRParam_EngineAndConditionWire(t *testing.T) {
+	const data = `{"engine":"WeChatOCR","condition":"$1 < $2","threshold":0}`
+	var param OCRParam
+	require.NoError(t, json.Unmarshal([]byte(data), &param))
+	require.Equal(t, OCREngineWeChatOCR, param.Engine)
+	require.Equal(t, "$1 < $2", *param.Condition)
+	encoded, err := json.Marshal(RecOCR(param).Param)
+	require.NoError(t, err)
+	require.JSONEq(t, data, string(encoded))
+
+	// An explicit empty condition overrides the seeded value instead of
+	// being dropped as absent.
+	require.NoError(t, json.Unmarshal([]byte(`{"condition":""}`), &param))
+	encoded, err = json.Marshal(param)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"engine":"WeChatOCR","condition":"","threshold":0}`, string(encoded))
+}
