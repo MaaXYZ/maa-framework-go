@@ -2,7 +2,9 @@ package maa
 
 import (
 	"testing"
+	"unsafe"
 
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 	"github.com/stretchr/testify/require"
 )
 
@@ -236,6 +238,43 @@ func TestSetRecoImageCacheLimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			err := SetRecoImageCacheLimit(tc.limit)
 			require.Equal(t, tc.expectedErr, err)
+		})
+	}
+}
+
+func TestSetRecoImageCacheBytes(t *testing.T) {
+	// Pin the exported signature to an unsigned 64-bit size instead of the
+	// platform-sized uintptr, mirroring SetRecoImageCacheLimit and size_t.
+	var _ func(limit uint64) error = SetRecoImageCacheBytes
+
+	for _, tc := range []struct {
+		name        string
+		limit       uint64
+		nativeOK    bool
+		expectedErr bool
+	}{
+		{name: "Zero", limit: 0, nativeOK: true},
+		{name: "Default", limit: 1 << 30, nativeOK: true},
+		{name: "Max", limit: ^uint64(0), nativeOK: true},
+		{name: "NativeFailure", limit: 1, nativeOK: false, expectedErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			replaceNativeForTest(t, &native.MaaGlobalSetOption, func(key native.MaaGlobalOption, value unsafe.Pointer, size uint64) bool {
+				calls++
+				require.Equal(t, native.MaaGlobalOption_RecoImageCacheBytes, key)
+				require.Equal(t, uint64(8), size)
+				require.NotNil(t, value)
+				require.Equal(t, tc.limit, *(*uint64)(value))
+				return tc.nativeOK
+			})
+			err := SetRecoImageCacheBytes(tc.limit)
+			if tc.expectedErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, 1, calls)
 		})
 	}
 }
