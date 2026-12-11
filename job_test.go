@@ -449,6 +449,26 @@ func TestJob_Done(t *testing.T) {
 	}
 }
 
+func TestJob_Cancelled(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status Status
+		expect bool
+	}{
+		{"Invalid", StatusInvalid, false},
+		{"Pending", StatusPending, false},
+		{"Running", StatusRunning, false},
+		{"Success", StatusSuccess, false},
+		{"Failure", StatusFailure, false},
+		{"Cancelled", StatusCancelled, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job := newJob(1, func(int64) Status { return tc.status }, nil)
+			require.Equal(t, tc.expect, job.Cancelled())
+		})
+	}
+}
+
 // TaskJob tests
 
 func TestTaskJob_ID(t *testing.T) {
@@ -669,6 +689,31 @@ func TestTaskJob_Done(t *testing.T) {
 		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
 		require.False(t, job.Done())
 	})
+}
+
+func TestTaskJob_Cancelled(t *testing.T) {
+	t.Run("WithError", func(t *testing.T) {
+		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
+		require.False(t, job.Cancelled(), "a submission error reports StatusFailure, not cancellation")
+	})
+
+	for _, tc := range []struct {
+		name   string
+		status Status
+		expect bool
+	}{
+		{"Pending", StatusPending, false},
+		{"Running", StatusRunning, false},
+		{"Success", StatusSuccess, false},
+		{"Failure", StatusFailure, false},
+		{"Cancelled", StatusCancelled, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			statusFunc := func(int64) Status { return tc.status }
+			job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
+			require.Equal(t, tc.expect, job.Cancelled())
+		})
+	}
 }
 
 func TestTaskJob_GetDetail(t *testing.T) {
