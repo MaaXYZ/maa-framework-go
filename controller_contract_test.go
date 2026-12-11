@@ -234,9 +234,15 @@ func TestNewControllers_NativeCreateFailure(t *testing.T) {
 	})
 
 	t.Run("Custom", func(t *testing.T) {
-		old := native.MaaCustomControllerCreate
-		native.MaaCustomControllerCreate = func(unsafe.Pointer, uintptr) uintptr { return 0 }
-		defer func() { native.MaaCustomControllerCreate = old }()
+		old := native.MaaCustomControllerCreateV2
+		native.MaaCustomControllerCreateV2 = func(callbacks unsafe.Pointer, arg uintptr, version uint32, size uint64) uintptr {
+			require.Equal(t, unsafe.Pointer(customControllerCallbacksHandle), callbacks)
+			require.NotZero(t, arg)
+			require.EqualValues(t, 1, version)
+			require.EqualValues(t, unsafe.Sizeof(MaaCustomControllerCallbacks{}), size)
+			return 0
+		}
+		defer func() { native.MaaCustomControllerCreateV2 = old }()
 		ctrl, err := NewCustomController(&BlankController{})
 		require.Error(t, err)
 		require.Nil(t, ctrl)
@@ -407,4 +413,30 @@ func TestController_GetResolution_RawVersusScaled(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1280), width)
 	require.Equal(t, int32(720), height)
+}
+
+func TestNewCustomControllerFromLibrary_NULRejectedBeforeNative(t *testing.T) {
+	// The native call is the boundary to the dynamic loader. Invalid C strings
+	// must fail even when native code would accept the prefix before the NUL.
+	calls := 0
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateFromLibrary, func(path, config string) uintptr {
+		calls++
+		require.Equal(t, "library", path)
+		require.Equal(t, "{}", config)
+		return 0
+	})
+	for _, tc := range []struct{ path, config string }{
+		{"", "{}"},
+		{"library\x00suffix", "{}"},
+		{"library", "{}\x00suffix"},
+	} {
+		ctrl, err := NewCustomControllerFromLibrary(tc.path, tc.config)
+		require.Error(t, err)
+		require.Nil(t, ctrl)
+	}
+	require.Zero(t, calls)
+	ctrl, err := NewCustomControllerFromLibrary("library", "")
+	require.Error(t, err)
+	require.Nil(t, ctrl)
+	require.Equal(t, 1, calls)
 }

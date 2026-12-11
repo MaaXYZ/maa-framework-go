@@ -536,8 +536,24 @@ const (
 	OCROrderByExpected   = OCROrderBy(OrderByExpected)
 )
 
+// OCREngine selects the OCR implementation. Default uses PPOCR.
+type OCREngine string
+
+const (
+	OCREngineDefault   OCREngine = "Default"
+	OCREngineWeChatOCR OCREngine = "WeChatOCR"
+)
+
 // OCRParam defines parameters for OCR text recognition.
 type OCRParam struct {
+	Engine OCREngine `json:"engine,omitempty"`
+	// Condition compares numeric regex captures, such as "$1 < $2".
+	// A pointer to an empty string clears an inherited condition.
+	Condition *string `json:"condition,omitempty"`
+	// EmitZeroThreshold writes an explicit threshold of zero, allowing WeChatOCR
+	// results with unknown confidence. By default a zero threshold is omitted.
+	EmitZeroThreshold bool `json:"-"`
+
 	// ROI specifies the region of interest for recognition.
 	ROI Target `json:"roi,omitzero"`
 	// ROIOffset specifies an offset applied to ROI. The zero value is omitted
@@ -552,7 +568,7 @@ type OCRParam struct {
 	// "expected" is absent; encoding always uses "expected".
 	Expected StringList `json:"expected,omitzero"`
 	// Threshold specifies the model confidence threshold [0-1.0]. Default: 0.3.
-	Threshold float64 `json:"threshold,omitempty"`
+	Threshold float64 `json:"-"`
 	// Replace specifies text replacement rules for correcting OCR errors,
 	// applied as regex replacements. JSON input may be a single
 	// ["pattern","replacement"] pair; a single pair normalizes to a
@@ -574,6 +590,19 @@ type OCRParam struct {
 
 func (n OCRParam) isRecognitionParam() {}
 
+// MarshalJSON preserves the distinction between an inherited and an explicit zero threshold.
+func (p OCRParam) MarshalJSON() ([]byte, error) {
+	type NoMethod OCRParam
+	var threshold *float64
+	if p.EmitZeroThreshold || p.Threshold != 0 {
+		threshold = &p.Threshold
+	}
+	return marshalJSON(struct {
+		NoMethod
+		Threshold *float64 `json:"threshold,omitempty"`
+	}{NoMethod: NoMethod(p), Threshold: threshold})
+}
+
 // UnmarshalJSON maps the deprecated "text" alias to Expected when "expected"
 // is absent and normalizes a single replace pair to a one-pair list,
 // matching the native parser. A single pair must contain exactly two non-null
@@ -584,7 +613,9 @@ func (p *OCRParam) UnmarshalJSON(data []byte) error {
 		ROI         Target         `json:"roi,omitzero"`
 		ROIOffset   Rect           `json:"roi_offset,omitzero"`
 		Expected    StringList     `json:"expected,omitzero"`
-		Threshold   float64        `json:"threshold,omitempty"`
+		Engine      OCREngine      `json:"engine,omitempty"`
+		Condition   *string        `json:"condition,omitempty"`
+		Threshold   *float64       `json:"threshold,omitempty"`
 		Replace     ocrReplaceList `json:"replace,omitempty"`
 		OrderBy     OCROrderBy     `json:"order_by,omitempty"`
 		Index       int            `json:"index,omitempty"`
@@ -595,13 +626,17 @@ func (p *OCRParam) UnmarshalJSON(data []byte) error {
 		ROI:         p.ROI,
 		ROIOffset:   p.ROIOffset,
 		Expected:    slices.Clone(p.Expected),
-		Threshold:   p.Threshold,
+		Engine:      p.Engine,
 		Replace:     slices.Clone(p.Replace),
 		OrderBy:     p.OrderBy,
 		Index:       p.Index,
 		OnlyRec:     p.OnlyRec,
 		Model:       p.Model,
 		ColorFilter: p.ColorFilter,
+	}
+	if p.Condition != nil {
+		value := *p.Condition
+		decoded.Condition = &value
 	}
 	if err := unmarshalJSON(data, &decoded); err != nil {
 		return err
@@ -614,17 +649,25 @@ func (p *OCRParam) UnmarshalJSON(data []byte) error {
 	if present {
 		expected = text
 	}
+	threshold, emitZero := p.Threshold, p.EmitZeroThreshold
+	if decoded.Threshold != nil {
+		threshold = *decoded.Threshold
+		emitZero = threshold == 0
+	}
 	*p = OCRParam{
-		ROI:         decoded.ROI,
-		ROIOffset:   decoded.ROIOffset,
-		Expected:    expected,
-		Threshold:   decoded.Threshold,
-		Replace:     decoded.Replace,
-		OrderBy:     decoded.OrderBy,
-		Index:       decoded.Index,
-		OnlyRec:     decoded.OnlyRec,
-		Model:       decoded.Model,
-		ColorFilter: decoded.ColorFilter,
+		ROI:               decoded.ROI,
+		ROIOffset:         decoded.ROIOffset,
+		Expected:          expected,
+		Engine:            decoded.Engine,
+		Condition:         decoded.Condition,
+		Threshold:         threshold,
+		EmitZeroThreshold: emitZero,
+		Replace:           decoded.Replace,
+		OrderBy:           decoded.OrderBy,
+		Index:             decoded.Index,
+		OnlyRec:           decoded.OnlyRec,
+		Model:             decoded.Model,
+		ColorFilter:       decoded.ColorFilter,
 	}
 	return nil
 }

@@ -128,6 +128,12 @@ func (r *ActionResult) AsInputText() (*InputTextActionResult, bool) {
 	return val, ok
 }
 
+// AsBindTarget returns the Win32 target and timeout used by a BindTarget action.
+func (r *ActionResult) AsBindTarget() (*BindTargetParam, bool) {
+	val, ok := r.val.(*BindTargetParam)
+	return val, ok && r.tp == ActionTypeBindTarget
+}
+
 // AsApp returns the app detail and true if the action type is StartApp or StopApp.
 func (r *ActionResult) AsApp() (*AppActionResult, bool) {
 	if r.tp != ActionTypeStartApp && r.tp != ActionTypeStopApp {
@@ -403,6 +409,8 @@ func parseActionResult(action, detailJson string) (*ActionResult, error) {
 		resultVal = &LongPressKeyActionResult{}
 	case ActionTypeInputText:
 		resultVal = &InputTextActionResult{}
+	case ActionTypeBindTarget:
+		resultVal = &BindTargetParam{}
 	case ActionTypeStartApp, ActionTypeStopApp:
 		resultVal = &AppActionResult{}
 	case ActionTypeScroll:

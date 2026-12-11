@@ -240,7 +240,11 @@ func (s *pipelineSchema) fields(m schemaObject, path string, stack map[string]bo
 		}
 	}
 	for _, key := range []string{"$dynamicRef", "$recursiveRef", "if", "then", "else", "not", "dependentSchemas", "patternProperties"} {
-		if _, exists := m[key]; exists {
+		if value, exists := m[key]; exists {
+			// OCR uses if/then to constrain values of fields already inventoried.
+			if (key == "if" || key == "then" || key == "else") && constrainsExistingFields(value, out) {
+				continue
+			}
 			return nil, fmt.Errorf("schema %s: unsupported field extraction keyword %s", path, key)
 		}
 	}
@@ -248,6 +252,46 @@ func (s *pipelineSchema) fields(m schemaObject, path string, stack map[string]bo
 		return nil, fmt.Errorf("schema %s: unrecognized object field shape", path)
 	}
 	return out, nil
+}
+
+// constrainsExistingFields recognizes required and const checks that cannot introduce fields.
+func constrainsExistingFields(value any, fields map[string]bool) bool {
+	branch, ok := object(value)
+	if !ok || len(branch) == 0 {
+		return false
+	}
+	for keyword, value := range branch {
+		switch keyword {
+		case "required":
+			names, ok := value.([]any)
+			if !ok {
+				return false
+			}
+			for _, value := range names {
+				name, ok := value.(string)
+				if !ok || !fields[name] {
+					return false
+				}
+			}
+		case "properties":
+			props, ok := object(value)
+			if !ok {
+				return false
+			}
+			for name, value := range props {
+				constraint, ok := object(value)
+				if !ok || !fields[name] || len(constraint) != 1 {
+					return false
+				}
+				if _, exists := constraint["const"]; !exists {
+					return false
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 var pipelineEnvelopeKeywords = map[string]bool{

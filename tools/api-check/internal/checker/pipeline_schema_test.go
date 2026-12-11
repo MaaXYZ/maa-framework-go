@@ -242,3 +242,26 @@ func TestPipelineEnumBranchErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestPipelineFieldValueConditions(t *testing.T) {
+	s := pipelineFixtureSchema()
+	click := fixtureDefs(s)["Click"].(schemaObject)
+	click["if"] = schemaObject{"required": []any{"target"}, "properties": schemaObject{"target": schemaObject{"const": true}}}
+	constCheck := schemaObject{"const": 0}
+	click["then"] = schemaObject{"properties": schemaObject{"pressure": constCheck}}
+	click["properties"].(schemaObject)["pressure"] = schemaObject{}
+	_, path := writePipelineFixture(t, s, pipelineFixtureGo)
+	schema, err := readPipelineSchema(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !schema.types["action"]["Click"]["pressure"] {
+		t.Fatal("missing pressure")
+	}
+
+	click["then"] = schemaObject{"properties": schemaObject{"unmodeled": constCheck}}
+	_, path = writePipelineFixture(t, s, pipelineFixtureGo)
+	if _, err := readPipelineSchema(path); err == nil {
+		t.Fatal("accepted a conditional-only field")
+	}
+}

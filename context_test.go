@@ -1839,3 +1839,34 @@ func TestContext_OverrideNextEdges(t *testing.T) {
 	got := taskJob.Wait().Success()
 	require.True(t, got)
 }
+
+func TestContext_TaskEventCorrelation(t *testing.T) {
+	res, tasker := bindTaskerWithBlankControllerForTest(t)
+	events := make(chan ContextTaskDetail, 2)
+	require.NotZero(t, tasker.OnContextTask(func(_ *Context, _ EventStatus, detail ContextTaskDetail) {
+		events <- detail
+	}))
+	require.NoError(t, res.RegisterCustomAction("RunChild", CustomActionFunc(func(ctx *Context, _ *CustomActionArg) bool {
+		detail, err := ctx.RunTask("Child")
+		return err == nil && detail.Status.Success()
+	})))
+	pipeline := NewPipeline()
+	pipeline.AddNode(NewNode("Parent").SetAction(ActCustom(CustomActionParam{CustomAction: "RunChild"})))
+	pipeline.AddNode(NewNode("Child").SetAction(ActDoNothing()))
+	job, err := tasker.PostTask("Parent", pipeline)
+	require.NoError(t, err)
+	require.True(t, job.Wait().Success())
+	parent, err := job.GetDetail()
+	require.NoError(t, err)
+	start := jobConcurrencyAwait(t, events)
+	end := jobConcurrencyAwait(t, events)
+	require.Equal(t, "Child", start.Entry)
+	require.Equal(t, parent.ID, start.ParentTaskID)
+	require.NotEqual(t, start.TaskID, parent.ID)
+	require.Equal(t, start.TaskID, end.TaskID)
+	require.Equal(t, start.ContextID, end.ContextID)
+	require.NotNil(t, start.Parent)
+	require.Equal(t, "action", start.Parent.Kind)
+	require.NotZero(t, start.Parent.ID)
+	require.NotEmpty(t, end.Reason)
+}

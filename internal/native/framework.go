@@ -38,36 +38,37 @@ const MaaTaskerOption_Invalid MaaTaskerOption = 0
 // MaaTaskerGetTaskDetail take their *Size arguments by pointer, with the
 // buffer capacity passed in and the actual element count filled back.
 var (
-	MaaTaskerCreate               func() uintptr
-	MaaTaskerDestroy              func(tasker uintptr)
-	MaaTaskerAddSink              func(tasker uintptr, sink MaaEventCallback, transArg uintptr) int64
-	MaaTaskerRemoveSink           func(tasker uintptr, sinkId int64)
-	MaaTaskerClearSinks           func(tasker uintptr)
-	MaaTaskerAddContextSink       func(tasker uintptr, sink MaaEventCallback, transArg uintptr) int64
-	MaaTaskerRemoveContextSink    func(tasker uintptr, sinkId int64)
-	MaaTaskerClearContextSinks    func(tasker uintptr)
-	MaaTaskerSetOption            func(tasker uintptr, key MaaTaskerOption, value unsafe.Pointer, valSize uint64) bool
-	MaaTaskerBindResource         func(tasker uintptr, res uintptr) bool
-	MaaTaskerBindController       func(tasker uintptr, ctrl uintptr) bool
-	MaaTaskerInited               func(tasker uintptr) bool
-	MaaTaskerPostTask             func(tasker uintptr, entry, pipelineOverride string) int64
-	MaaTaskerPostRecognition      func(tasker uintptr, recognitionType, recognitionParam string, image uintptr) int64
-	MaaTaskerPostAction           func(tasker uintptr, actionType, actionParam string, box uintptr, recoDetail string) int64
-	MaaTaskerStatus               func(tasker uintptr, id int64) int32
-	MaaTaskerWait                 func(tasker uintptr, id int64) int32
-	MaaTaskerRunning              func(tasker uintptr) bool
-	MaaTaskerPostStop             func(tasker uintptr) int64
-	MaaTaskerStopping             func(tasker uintptr) bool
-	MaaTaskerGetResource          func(tasker uintptr) uintptr
-	MaaTaskerGetController        func(tasker uintptr) uintptr
-	MaaTaskerClearCache           func(tasker uintptr) bool
-	MaaTaskerGetRecognitionDetail func(tasker uintptr, recoId int64, nodeName uintptr, algorithm uintptr, hit *bool, box uintptr, detailJson uintptr, raw uintptr, draws uintptr) bool
-	MaaTaskerGetActionDetail      func(tasker uintptr, actionId int64, nodeName uintptr, action uintptr, box uintptr, success *bool, detailJson uintptr) bool
-	MaaTaskerGetWaitFreezesDetail func(tasker uintptr, wfId int64, nodeName uintptr, phase uintptr, success *bool, elapsedMs *uint64, recoIdList uintptr, recoIdListSize *uint64, roi uintptr) bool
-	MaaTaskerGetNodeDetail        func(tasker uintptr, nodeId int64, nodeName uintptr, recoId *int64, actionId *int64, completed *bool) bool
-	MaaTaskerGetTaskDetail        func(tasker uintptr, taskId int64, entry uintptr, nodeIdList uintptr, nodeIdListSize *uint64, status *int32) bool
-	MaaTaskerGetLatestNode        func(tasker uintptr, taskName string, latestId *int64) bool
-	MaaTaskerOverridePipeline     func(tasker uintptr, taskId int64, pipelineOverride string) bool
+	MaaTaskerCreate                    func() uintptr
+	MaaTaskerDestroy                   func(tasker uintptr)
+	MaaTaskerAddSink                   func(tasker uintptr, sink MaaEventCallback, transArg uintptr) int64
+	MaaTaskerRemoveSink                func(tasker uintptr, sinkId int64)
+	MaaTaskerClearSinks                func(tasker uintptr)
+	MaaTaskerAddContextSink            func(tasker uintptr, sink MaaEventCallback, transArg uintptr) int64
+	MaaTaskerRemoveContextSink         func(tasker uintptr, sinkId int64)
+	MaaTaskerClearContextSinks         func(tasker uintptr)
+	MaaTaskerSetOption                 func(tasker uintptr, key MaaTaskerOption, value unsafe.Pointer, valSize uint64) bool
+	MaaTaskerBindResource              func(tasker uintptr, res uintptr) bool
+	MaaTaskerBindController            func(tasker uintptr, ctrl uintptr) bool
+	MaaTaskerInited                    func(tasker uintptr) bool
+	MaaTaskerPostTask                  func(tasker uintptr, entry, pipelineOverride string) int64
+	MaaTaskerPostRecognition           func(tasker uintptr, recognitionType, recognitionParam string, image uintptr) int64
+	MaaTaskerPostAction                func(tasker uintptr, actionType, actionParam string, box uintptr, recoDetail string) int64
+	MaaTaskerStatus                    func(tasker uintptr, id int64) int32
+	MaaTaskerWait                      func(tasker uintptr, id int64) int32
+	MaaTaskerRunning                   func(tasker uintptr) bool
+	MaaTaskerPostStop                  func(tasker uintptr) int64
+	MaaTaskerStopping                  func(tasker uintptr) bool
+	MaaTaskerGetResource               func(tasker uintptr) uintptr
+	MaaTaskerGetController             func(tasker uintptr) uintptr
+	MaaTaskerClearCache                func(tasker uintptr) bool
+	MaaTaskerGetRecognitionDetail      func(tasker uintptr, recoId int64, nodeName uintptr, algorithm uintptr, hit *bool, box uintptr, detailJson uintptr, raw uintptr, draws uintptr) bool
+	MaaTaskerGetActionDetail           func(tasker uintptr, actionId int64, nodeName uintptr, action uintptr, box uintptr, success *bool, detailJson uintptr) bool
+	MaaTaskerGetWaitFreezesDetail      func(tasker uintptr, wfId int64, nodeName uintptr, phase uintptr, success *bool, elapsedMs *uint64, recoIdList uintptr, recoIdListSize *uint64, roi uintptr) bool
+	MaaTaskerGetNodeDetail             func(tasker uintptr, nodeId int64, nodeName uintptr, recoId *int64, actionId *int64, completed *bool) bool
+	MaaTaskerGetTaskDetail             func(tasker uintptr, taskId int64, entry uintptr, nodeIdList uintptr, nodeIdListSize *uint64, status *int32) bool
+	MaaTaskerGetLatestNode             func(tasker uintptr, taskName string, latestId *int64) bool
+	MaaTaskerGetRecognitionImageStatus func(tasker uintptr, recoId int64, buffer uintptr) bool
+	MaaTaskerOverridePipeline          func(tasker uintptr, taskId int64, pipelineOverride string) bool
 )
 
 // MaaCustomRecognitionCallback is the Go form of the C custom recognition
@@ -147,6 +148,7 @@ const (
 	// value: MaaInferenceExecutionProvider, eg: 0; val_size: sizeof(MaaInferenceExecutionProvider)
 	// default value is MaaInferenceExecutionProvider_Auto
 	MaaResOption_InferenceExecutionProvider MaaResOption = 2
+	MaaResOption_WeChatOCR                  MaaResOption = 3
 )
 
 // MaaResource API bindings (MaaResource.h). MaaResourceCreate creates a
@@ -181,6 +183,7 @@ var (
 	MaaResourceLoaded                      func(res uintptr) bool
 	MaaResourceSetOption                   func(res uintptr, key MaaResOption, value unsafe.Pointer, valSize uint64) bool
 	MaaResourceGetHash                     func(res uintptr, buffer uintptr) bool
+	MaaResourceGetLoadDetail               func(res uintptr, resId int64, buffer uintptr) bool
 	MaaResourceGetNodeList                 func(res uintptr, buffer uintptr) bool
 	MaaResourceGetCustomRecognitionList    func(res uintptr, buffer uintptr) bool
 	MaaResourceGetCustomActionList         func(res uintptr, buffer uintptr) bool
@@ -287,24 +290,26 @@ const (
 // caller-created buffers, and GetResolution writes the raw device resolution
 // through its width and height pointers.
 var (
-	MaaAdbControllerCreate           func(adbPath, address string, screencapMethods uint64, inputMethods uint64, config, agentPath string) uintptr
-	MaaPlayCoverControllerCreate     func(address, uuid string) uintptr
-	MaaIOSControllerCreate           func(udid string, screencapMethods uint64, connectionMethod int32, configJson string) uintptr
-	MaaWin32ControllerCreate         func(hWnd unsafe.Pointer, screencapMethods uint64, mouseMethod, keyboardMethod uint64) uintptr
-	MaaLinuxControllerCreate         func(configJson string) uintptr
-	MaaCustomControllerCreate        func(controller unsafe.Pointer, controllerArg uintptr) uintptr
-	MaaGamepadControllerCreate       func(hWnd unsafe.Pointer, gamepadType MaaGamepadType, screencapMethod uint64) uintptr
-	MaaMacOSControllerCreate         func(windowID uint32, screencapMethod MaaMacOSScreencapMethod, inputMethod MaaMacOSInputMethod) uintptr
-	MaaAndroidNativeControllerCreate func(configJson string) uintptr
-	MaaReplayControllerCreate        func(recordingPath string) uintptr
-	MaaRecordControllerCreate        func(inner uintptr, recordingPath string) uintptr
-	MaaControllerDestroy             func(ctrl uintptr)
-	MaaControllerAddSink             func(ctrl uintptr, sink MaaEventCallback, transArg uintptr) int64
-	MaaControllerRemoveSink          func(ctrl uintptr, sinkId int64)
-	MaaControllerClearSinks          func(ctrl uintptr)
-	MaaControllerSetOption           func(ctrl uintptr, key MaaCtrlOption, value unsafe.Pointer, valSize uint64) bool
-	MaaControllerPostConnection      func(ctrl uintptr) int64
-	MaaControllerPostClick           func(ctrl uintptr, x, y int32) int64
+	MaaAdbControllerCreate               func(adbPath, address string, screencapMethods uint64, inputMethods uint64, config, agentPath string) uintptr
+	MaaPlayCoverControllerCreate         func(address, uuid string) uintptr
+	MaaIOSControllerCreate               func(udid string, screencapMethods uint64, connectionMethod int32, configJson string) uintptr
+	MaaWin32ControllerCreate             func(hWnd unsafe.Pointer, screencapMethods uint64, mouseMethod, keyboardMethod uint64) uintptr
+	MaaLinuxControllerCreate             func(configJson string) uintptr
+	MaaCustomControllerCreate            func(controller unsafe.Pointer, controllerArg uintptr) uintptr
+	MaaCustomControllerCreateFromLibrary func(libraryPath, configJson string) uintptr
+	MaaCustomControllerCreateV2          func(controller unsafe.Pointer, controllerArg uintptr, abiVersion uint32, structSize uint64) uintptr
+	MaaGamepadControllerCreate           func(hWnd unsafe.Pointer, gamepadType MaaGamepadType, screencapMethod uint64) uintptr
+	MaaMacOSControllerCreate             func(windowID uint32, screencapMethod MaaMacOSScreencapMethod, inputMethod MaaMacOSInputMethod) uintptr
+	MaaAndroidNativeControllerCreate     func(configJson string) uintptr
+	MaaReplayControllerCreate            func(recordingPath string) uintptr
+	MaaRecordControllerCreate            func(inner uintptr, recordingPath string) uintptr
+	MaaControllerDestroy                 func(ctrl uintptr)
+	MaaControllerAddSink                 func(ctrl uintptr, sink MaaEventCallback, transArg uintptr) int64
+	MaaControllerRemoveSink              func(ctrl uintptr, sinkId int64)
+	MaaControllerClearSinks              func(ctrl uintptr)
+	MaaControllerSetOption               func(ctrl uintptr, key MaaCtrlOption, value unsafe.Pointer, valSize uint64) bool
+	MaaControllerPostConnection          func(ctrl uintptr) int64
+	MaaControllerPostClick               func(ctrl uintptr, x, y int32) int64
 	// MaaControllerPostClickV2 posts a click with explicit contact and pressure:
 	// for adb controller, contact means finger id (0 for first finger, 1 for second finger, etc);
 	// for win32 controller, contact means mouse button id (0 for left, 1 for right, 2 for middle).
@@ -470,6 +475,10 @@ const (
 	// value: size_t, eg: 4096; val_size: sizeof(size_t)
 	// default value is 4096
 	MaaGlobalOption_RecoImageCacheLimit MaaGlobalOption = 9
+	MaaGlobalOption_RecoImageRaw        MaaGlobalOption = 10
+	MaaGlobalOption_RecoImageDraws      MaaGlobalOption = 11
+	MaaGlobalOption_RecoImageCacheBytes MaaGlobalOption = 12
+	MaaGlobalOption_CaptureConfig       MaaGlobalOption = 13
 )
 
 // Global functions (MaaGlobal.h). MaaGlobalSetOption reads the option from
@@ -477,8 +486,11 @@ const (
 // a full library path, by name searched in the system and current directories,
 // or from a directory searched recursively.
 var (
-	MaaGlobalSetOption  func(key MaaGlobalOption, value unsafe.Pointer, valSize uint64) bool
-	MaaGlobalLoadPlugin func(path string) bool
+	MaaGlobalSetOption       func(key MaaGlobalOption, value unsafe.Pointer, valSize uint64) bool
+	MaaGlobalLoadPlugin      func(path string) bool
+	MaaGlobalShutdownPlugins func() bool
+	MaaGlobalFlushPlugins    func() bool
+	MaaGlobalGetPluginList   func(buffer uintptr) bool
 )
 
 var frameworkEntries = []Entry{
@@ -512,6 +524,7 @@ var frameworkEntries = []Entry{
 	{&MaaTaskerGetNodeDetail, "MaaTaskerGetNodeDetail"},
 	{&MaaTaskerGetTaskDetail, "MaaTaskerGetTaskDetail"},
 	{&MaaTaskerGetLatestNode, "MaaTaskerGetLatestNode"},
+	{&MaaTaskerGetRecognitionImageStatus, "MaaTaskerGetRecognitionImageStatus"},
 	{&MaaTaskerOverridePipeline, "MaaTaskerOverridePipeline"},
 	{&MaaResourceCreate, "MaaResourceCreate"},
 	{&MaaResourceDestroy, "MaaResourceDestroy"},
@@ -538,6 +551,7 @@ var frameworkEntries = []Entry{
 	{&MaaResourceLoaded, "MaaResourceLoaded"},
 	{&MaaResourceSetOption, "MaaResourceSetOption"},
 	{&MaaResourceGetHash, "MaaResourceGetHash"},
+	{&MaaResourceGetLoadDetail, "MaaResourceGetLoadDetail"},
 	{&MaaResourceGetNodeList, "MaaResourceGetNodeList"},
 	{&MaaResourceGetCustomRecognitionList, "MaaResourceGetCustomRecognitionList"},
 	{&MaaResourceGetCustomActionList, "MaaResourceGetCustomActionList"},
@@ -549,6 +563,8 @@ var frameworkEntries = []Entry{
 	{&MaaWin32ControllerCreate, "MaaWin32ControllerCreate"},
 	{&MaaLinuxControllerCreate, "MaaLinuxControllerCreate"},
 	{&MaaCustomControllerCreate, "MaaCustomControllerCreate"},
+	{&MaaCustomControllerCreateFromLibrary, "MaaCustomControllerCreateFromLibrary"},
+	{&MaaCustomControllerCreateV2, "MaaCustomControllerCreateV2"},
 	{&MaaGamepadControllerCreate, "MaaGamepadControllerCreate"},
 	{&MaaMacOSControllerCreate, "MaaMacOSControllerCreate"},
 	{&MaaAndroidNativeControllerCreate, "MaaAndroidNativeControllerCreate"},
@@ -647,6 +663,9 @@ var frameworkEntries = []Entry{
 	{&MaaRectSet, "MaaRectSet"},
 	{&MaaGlobalSetOption, "MaaGlobalSetOption"},
 	{&MaaGlobalLoadPlugin, "MaaGlobalLoadPlugin"},
+	{&MaaGlobalShutdownPlugins, "MaaGlobalShutdownPlugins"},
+	{&MaaGlobalFlushPlugins, "MaaGlobalFlushPlugins"},
+	{&MaaGlobalGetPluginList, "MaaGlobalGetPluginList"},
 }
 
 func getMaaFrameworkLibrary() string {

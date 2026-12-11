@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -115,7 +116,8 @@ func NewPlayCoverController(
 	return newOwnedController(handle), nil
 }
 
-// NewWin32Controller creates a win32 controller instance.
+// NewWin32Controller creates a Win32 controller. Pass nil for hWnd to use the
+// desktop or select a window later with a BindTarget action.
 func NewWin32Controller(
 	hWnd unsafe.Pointer,
 	screencapMethod win32.ScreencapMethod,
@@ -138,8 +140,10 @@ func NewWin32Controller(
 }
 
 // NewLinuxController creates a Linux controller from a JSON configuration.
-// configJson must specify screencap_method and input_method, plus the fields
-// required by the selected methods (such as wlr_socket_path for wlroots,
+// Use selectors from controller/linux for screencap_method and input_method.
+// configJson must specify these two methods, plus the fields
+// required by the selected methods (such as wlr_socket_path for Wlr/ExtImage,
+// weston_socket_path for Weston,
 // pw_node_id for PipeWire, or eis_socket_path for libei). The PipeWire portal
 // screencap method requires both pw_socket_fd and pw_node_id. See the
 // MaaFramework MaaLinuxControllerCreate documentation for the complete
@@ -281,6 +285,26 @@ func NewGamepadController(
 	return newOwnedController(handle), nil
 }
 
+// NewCustomControllerFromLibrary loads the controller factory at libraryPath.
+// configJSON must be a JSON object. An empty string selects the default {}.
+func NewCustomControllerFromLibrary(libraryPath, configJSON string) (*Controller, error) {
+	if libraryPath == "" || strings.IndexByte(libraryPath, 0) >= 0 {
+		return nil, errors.New("custom controller library path must be nonempty and contain no NUL")
+	}
+	if strings.IndexByte(configJSON, 0) >= 0 {
+		return nil, errors.New("custom controller configuration must contain no NUL")
+	}
+	if configJSON == "" {
+		configJSON = "{}"
+	}
+	handle := native.MaaCustomControllerCreateFromLibrary(libraryPath, configJSON)
+	if handle == 0 {
+		return nil, errors.New("failed to create custom controller from library")
+	}
+	initControllerStore(handle)
+	return newOwnedController(handle), nil
+}
+
 // NewCustomController creates a custom controller instance.
 func NewCustomController(
 	ctrl CustomController,
@@ -290,11 +314,11 @@ func NewCustomController(
 	}
 
 	ctrlID := registerCustomControllerCallbacks(ctrl)
-	handle := native.MaaCustomControllerCreate(
+	handle := native.MaaCustomControllerCreateV2(
 		unsafe.Pointer(customControllerCallbacksHandle),
 		// Here, we are simply passing the uint64 value as a pointer
 		// and will not actually dereference this pointer.
-		uintptr(ctrlID),
+		uintptr(ctrlID), customControllerABIVersion, uint64(unsafe.Sizeof(*customControllerCallbacksHandle)),
 	)
 	if handle == 0 {
 		unregisterCustomControllerCallbacks(ctrlID)

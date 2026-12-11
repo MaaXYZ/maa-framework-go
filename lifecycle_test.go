@@ -82,8 +82,32 @@ func runLifecycleHelper(t *testing.T) {
 	// Destroying the object lets the libraries unload.
 	require.NoError(t, tasker.Destroy())
 	require.Zero(t, liveNativeObjects.Load())
+	// The native plugin operation must retain the library for its entire call.
+	t.Run("PluginCallsExcludeRelease", func(t *testing.T) {
+		verifyHeld := func() bool {
+			if lifecycleMu.TryLock() {
+				lifecycleMu.Unlock()
+				t.Error("Release could acquire the library while a plugin operation was running")
+			}
+			return true
+		}
+		replaceNativeForTest(t, &native.MaaGlobalGetPluginList, func(uintptr) bool { return verifyHeld() })
+		replaceNativeForTest(t, &native.MaaGlobalFlushPlugins, verifyHeld)
+		replaceNativeForTest(t, &native.MaaGlobalShutdownPlugins, verifyHeld)
+		_, err := GetPluginList()
+		require.NoError(t, err)
+		require.NoError(t, FlushPlugins())
+		require.NoError(t, ShutdownPlugins())
+	})
 	require.NoError(t, Release())
 	require.False(t, IsInited())
+
+	_, err = GetPluginList()
+	require.ErrorIs(t, err, ErrNotInitialized)
+	require.ErrorIs(t, FlushPlugins(), ErrNotInitialized)
+	require.ErrorIs(t, ShutdownPlugins(), ErrNotInitialized)
+	require.ErrorIs(t, LoadPlugin("demo"), ErrNotInitialized)
+	require.ErrorIs(t, SetCaptureConfig(true), ErrNotInitialized)
 
 	// Release is idempotent with nothing loaded.
 	require.NoError(t, Release())

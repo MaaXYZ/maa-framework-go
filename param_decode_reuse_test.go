@@ -83,7 +83,7 @@ func TestParamDecodeReuse_PreservesOmittedFields(t *testing.T) {
 			input: `{"threshold":0}`,
 			want: &OCRParam{
 				ROI: NewTargetString("NodeA"), ROIOffset: Rect{1, 2, 3, 4}, Expected: StringList{"old"},
-				Threshold: 0, Replace: [][2]string{{"old", "fixed"}}, OrderBy: OCROrderByExpected,
+				Threshold: 0, EmitZeroThreshold: true, Replace: [][2]string{{"old", "fixed"}}, OrderBy: OCROrderByExpected,
 				Index: 2, OnlyRec: true, Model: "custom", ColorFilter: "ColorNode",
 			},
 		},

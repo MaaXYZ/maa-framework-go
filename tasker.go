@@ -76,8 +76,8 @@ func NewTasker() (*Tasker, error) {
 // Destroy returns ErrBound while an AgentClient is registered as a sink,
 // ErrInUse while a method or asynchronous job is active — even if the
 // returned Job was discarded — and ErrInCallback when called from inside one
-// of the tasker's own callbacks. After PostStop invalidated job IDs, Destroy
-// keeps returning ErrInUse until the native workers are idle. A successful
+// of the tasker's own callbacks. Destroy returns ErrInUse until the native
+// workers are idle following PostStop. A successful
 // Destroy returns after native cleanup and prevents subsequent user
 // callbacks. Destroy the tasker before destroying its bound resource and
 // controller.
@@ -372,8 +372,9 @@ func (t *Tasker) Running() bool {
 // It interrupts the currently running task and stops resource loading and controller operations.
 // It returns an error and a terminal-failed job when the stop signal cannot
 // be submitted, for example when the tasker is closed.
-// A stop can invalidate earlier job IDs before their native calls finish.
-// Do not treat an earlier Job.Wait return as proof that all callbacks ended.
+// Interrupted and queued tasks finish with StatusCancelled. Tasks that
+// already completed retain their terminal status. Wait on the returned stop
+// job to drain the task queue.
 func (t *Tasker) PostStop() (*TaskJob, error) {
 	_, done, useErr := t.state.begin()
 	if useErr != nil {
@@ -508,6 +509,23 @@ type RecognitionDetail struct {
 	CombinedResult []*RecognitionDetail // for And/Or algorithms only.
 	Raw            image.Image          // available only in debug mode.
 	Draws          []image.Image        // available when debug mode or save_draw is enabled.
+}
+
+// GetRecognitionImageStatus queries current image retention for a recognition ID.
+// Known states are available, not_captured, disabled, budget_exceeded, and
+// evicted. Unknown or cleared recognition IDs return an error.
+func (t *Tasker) GetRecognitionImageStatus(recID int64) (string, error) {
+	_, done, err := t.state.begin()
+	if err != nil {
+		return "", err
+	}
+	defer done()
+	buf := buffer.NewStringBuffer()
+	defer buf.Destroy()
+	if !native.MaaTaskerGetRecognitionImageStatus(t.handle, recID, buf.Handle()) {
+		return "", fmt.Errorf("recognition image status unavailable for %d", recID)
+	}
+	return buf.Get(), nil
 }
 
 // GetRecognitionDetail queries recognition detail.
@@ -1139,6 +1157,8 @@ type ContextEventSink interface {
 // contextEventSinkAdapter is a lightweight adapter that makes it easy to register
 // a single-event handler via a callback function.
 type contextEventSinkAdapter struct {
+	onContextTask         func(*Context, EventStatus, ContextTaskDetail)
+	onNodeTransition      func(*Context, NodeTransitionDetail)
 	onNodePipelineNode    func(*Context, EventStatus, NodePipelineNodeDetail)
 	onNodeRecognitionNode func(*Context, EventStatus, NodeRecognitionNodeDetail)
 	onNodeActionNode      func(*Context, EventStatus, NodeActionNodeDetail)
@@ -1290,4 +1310,34 @@ func (t *Tasker) OnNodeWaitFreezesInContext(fn func(*Context, EventStatus, NodeW
 	}
 	defer done()
 	return t.AddContextSink(&contextEventSinkAdapter{onNodeWaitFreezes: fn})
+}
+
+// OnContextTask forwards child-task notifications to the registered callback.
+func (a *contextEventSinkAdapter) OnContextTask(ctx *Context, status EventStatus, detail ContextTaskDetail) {
+	if a != nil && a.onContextTask != nil {
+		a.onContextTask(ctx, status, detail)
+	}
+}
+
+// OnNodeTransition forwards scheduler transitions to the registered callback.
+func (a *contextEventSinkAdapter) OnNodeTransition(ctx *Context, detail NodeTransitionDetail) {
+	if a != nil && a.onNodeTransition != nil {
+		a.onNodeTransition(ctx, detail)
+	}
+}
+
+// OnContextTask registers a callback for child task lifecycle events.
+func (t *Tasker) OnContextTask(fn func(*Context, EventStatus, ContextTaskDetail)) int64 {
+	if fn == nil {
+		return 0
+	}
+	return t.AddContextSink(&contextEventSinkAdapter{onContextTask: fn})
+}
+
+// OnNodeTransitionInContext registers a callback for scheduler transitions.
+func (t *Tasker) OnNodeTransitionInContext(fn func(*Context, NodeTransitionDetail)) int64 {
+	if fn == nil {
+		return 0
+	}
+	return t.AddContextSink(&contextEventSinkAdapter{onNodeTransition: fn})
 }

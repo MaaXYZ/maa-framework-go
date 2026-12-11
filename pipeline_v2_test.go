@@ -598,3 +598,46 @@ func TestPipelineV2NativeAnchorShorthandRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+func TestPipelinePointMethodsRoundTrip(t *testing.T) {
+	for _, tc := range []struct {
+		action *Action
+		param  string
+	}{
+		{ActClick(ClickParam{TargetMethod: PointMethodCenter}),
+			`{"target_method":"Center"}`},
+		{ActLongPress(LongPressParam{TargetMethod: PointMethodUniform}),
+			`{"target_method":"Uniform"}`},
+		{ActTouchDown(TouchDownParam{TargetMethod: PointMethodUniformInset}),
+			`{"target_method":"UniformInset"}`},
+		{ActTouchMove(TouchMoveParam{TargetMethod: PointMethodGaussian}),
+			`{"target_method":"Gaussian"}`},
+		{ActScroll(ScrollParam{TargetMethod: PointMethodCenter}),
+			`{"target_method":"Center"}`},
+		{ActSwipe(SwipeParam{BeginMethod: PointMethodCenter, EndMethod: PointMethodUniformInset}),
+			`{"begin_method":"Center","end_method":"UniformInset"}`},
+		{ActMultiSwipe(MultiSwipeItem{BeginMethod: PointMethodUniform, EndMethod: PointMethodGaussian}),
+			`{"swipes":[{"begin_method":"Uniform","end_method":"Gaussian"}]}`},
+	} {
+		t.Run(string(tc.action.Type), func(t *testing.T) {
+			encoded, err := json.Marshal(tc.action)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"type":"`+string(tc.action.Type)+`","param":`+tc.param+`}`, string(encoded))
+			var decoded Action
+			require.NoError(t, json.Unmarshal(encoded, &decoded))
+			require.Equal(t, *tc.action, decoded)
+		})
+	}
+}
+
+func TestPipelineBindTargetRoundTrip(t *testing.T) {
+	timeout := int32(0)
+	want := BindTargetParam{Win32: Win32Target{Method: "Window", WindowRegex: "^Example Game$"}, BindTimeout: &timeout}
+	const param = `{"win32":{"method":"Window","window_regex":"^Example Game$"},"bind_timeout":0}`
+	encoded, err := json.Marshal(ActBindTarget(want))
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":"BindTarget","param":`+param+`}`, string(encoded))
+	var node Node
+	require.NoError(t, json.Unmarshal([]byte(`{"action":"BindTarget","win32":{"method":"Window","window_regex":"^Example Game$"},"bind_timeout":0}`), &node))
+	require.Equal(t, &want, node.Action.Param)
+}

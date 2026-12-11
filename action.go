@@ -83,6 +83,8 @@ func decodeActionParam(actionType ActionType, data []byte) (ActionParam, error) 
 		param = &KeyUpParam{}
 	case ActionTypeInputText:
 		param = &InputTextParam{}
+	case ActionTypeBindTarget:
+		param = &BindTargetParam{}
 	case ActionTypeStartApp:
 		param = &StartAppParam{}
 	case ActionTypeStopApp:
@@ -131,6 +133,7 @@ const (
 	ActionTypeKeyDown      ActionType = "KeyDown"
 	ActionTypeKeyUp        ActionType = "KeyUp"
 	ActionTypeInputText    ActionType = "InputText"
+	ActionTypeBindTarget   ActionType = "BindTarget"
 	ActionTypeStartApp     ActionType = "StartApp"
 	ActionTypeStopApp      ActionType = "StopApp"
 	ActionTypeStopTask     ActionType = "StopTask"
@@ -164,6 +167,16 @@ func ActDoNothing() *Action {
 	}
 }
 
+// PointMethod selects a point within the offset target rectangle.
+type PointMethod string
+
+const (
+	PointMethodGaussian     PointMethod = "Gaussian"
+	PointMethodUniform      PointMethod = "Uniform"
+	PointMethodUniformInset PointMethod = "UniformInset"
+	PointMethodCenter       PointMethod = "Center"
+)
+
 // ClickParam defines parameters for click action.
 type ClickParam struct {
 	// Target specifies the click target position.
@@ -172,6 +185,8 @@ type ClickParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	TargetOffset Rect `json:"target_offset,omitzero"`
+	// TargetMethod selects the point within the target rectangle.
+	TargetMethod PointMethod `json:"target_method,omitempty"`
 	// Contact specifies the touch point identifier. Adb: finger index (0=first finger). Win32: mouse button (0=left, 1=right, 2=middle).
 	Contact int `json:"contact,omitempty"`
 	// Pressure specifies touch pressure; its range depends on the controller.
@@ -196,6 +211,8 @@ type LongPressParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	TargetOffset Rect `json:"target_offset,omitzero"`
+	// TargetMethod selects the point within the target rectangle.
+	TargetMethod PointMethod `json:"target_method,omitempty"`
 	// Duration specifies the long press duration, serialized as integer milliseconds.
 	// Framework default: 1000ms. Nil inherits as described in [ActionParam];
 	// a pointer to 0 sends zero explicitly.
@@ -263,6 +280,8 @@ type SwipeParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	BeginOffset Rect `json:"begin_offset,omitzero"`
+	// BeginMethod selects the point within the starting rectangle.
+	BeginMethod PointMethod `json:"begin_method,omitempty"`
 	// End specifies the swipe end positions. JSON input may be a single
 	// target in place of the list (a bare true or node name, or a flat
 	// [x, y] point or [x, y, w, h] rectangle array); a single target
@@ -273,6 +292,8 @@ type SwipeParam struct {
 	// input may be a single flat [x, y, w, h] rectangle in place of the
 	// list; a single offset normalizes to a one-element list.
 	EndOffset []Rect `json:"end_offset,omitempty"`
+	// EndMethod applies to all waypoints and the final rectangle.
+	EndMethod PointMethod `json:"end_method,omitempty"`
 	// Duration specifies the swipe duration. Default: 200ms.
 	// JSON input may be a single number or an array; a single value
 	// normalizes to a one-element array.
@@ -310,6 +331,8 @@ func (p SwipeParam) MarshalJSON() ([]byte, error) {
 // one-element lists and single timing values to one-element arrays.
 func (p *SwipeParam) UnmarshalJSON(data []byte) error {
 	raw := struct {
+		BeginMethod PointMethod         `json:"begin_method,omitempty"`
+		EndMethod   PointMethod         `json:"end_method,omitempty"`
 		Begin       Target              `json:"begin,omitzero"`
 		BeginOffset Rect                `json:"begin_offset,omitzero"`
 		End         targetList          `json:"end,omitzero"`
@@ -324,6 +347,8 @@ func (p *SwipeParam) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*p = SwipeParam{
+		BeginMethod: raw.BeginMethod,
+		EndMethod:   raw.EndMethod,
 		Begin:       raw.Begin,
 		BeginOffset: raw.BeginOffset,
 		End:         raw.End,
@@ -358,6 +383,8 @@ type MultiSwipeItem struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	BeginOffset Rect `json:"begin_offset,omitzero"`
+	// BeginMethod selects the point within the starting rectangle.
+	BeginMethod PointMethod `json:"begin_method,omitempty"`
 	// End specifies the swipe end positions. JSON input may be a single
 	// target in place of the list (a bare true or node name, or a flat
 	// [x, y] point or [x, y, w, h] rectangle array); a single target
@@ -368,6 +395,8 @@ type MultiSwipeItem struct {
 	// input may be a single flat [x, y, w, h] rectangle in place of the
 	// list; a single offset normalizes to a one-element list.
 	EndOffset []Rect `json:"end_offset,omitempty"`
+	// EndMethod applies to all waypoints and the final rectangle.
+	EndMethod PointMethod `json:"end_method,omitempty"`
 	// Duration specifies the swipe duration. Default: 200ms.
 	// JSON input may be a single number or an array; a single value
 	// normalizes to a one-element array.
@@ -411,6 +440,8 @@ func (p MultiSwipeItem) MarshalJSON() ([]byte, error) {
 func (p *MultiSwipeItem) UnmarshalJSON(data []byte) error {
 	raw := struct {
 		Starting    int64               `json:"starting,omitempty"`
+		BeginMethod PointMethod         `json:"begin_method,omitempty"`
+		EndMethod   PointMethod         `json:"end_method,omitempty"`
 		Begin       Target              `json:"begin,omitzero"`
 		BeginOffset Rect                `json:"begin_offset,omitzero"`
 		End         targetList          `json:"end,omitzero"`
@@ -426,6 +457,8 @@ func (p *MultiSwipeItem) UnmarshalJSON(data []byte) error {
 	}
 	*p = MultiSwipeItem{
 		Starting:    time.Duration(raw.Starting) * time.Millisecond,
+		BeginMethod: raw.BeginMethod,
+		EndMethod:   raw.EndMethod,
 		Begin:       raw.Begin,
 		BeginOffset: raw.BeginOffset,
 		End:         raw.End,
@@ -453,6 +486,8 @@ func cloneNodeMultiSwipeItems(swipes []MultiSwipeItem) []MultiSwipeItem {
 	for i := range swipes {
 		out[i] = MultiSwipeItem{
 			Starting:    swipes[i].Starting,
+			BeginMethod: swipes[i].BeginMethod,
+			EndMethod:   swipes[i].EndMethod,
 			Begin:       swipes[i].Begin,
 			BeginOffset: swipes[i].BeginOffset,
 			End:         slices.Clone(swipes[i].End),
@@ -489,6 +524,8 @@ type TouchDownParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	TargetOffset Rect `json:"target_offset,omitzero"`
+	// TargetMethod selects the point within the target rectangle.
+	TargetMethod PointMethod `json:"target_method,omitempty"`
 	// Pressure specifies the touch pressure, range depends on controller implementation. Default: 0.
 	Pressure int `json:"pressure,omitempty"`
 	// Contact specifies the touch point identifier. Adb: finger index (0=first finger). Win32: mouse button (0=left, 1=right, 2=middle).
@@ -514,6 +551,8 @@ type TouchMoveParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	TargetOffset Rect `json:"target_offset,omitzero"`
+	// TargetMethod selects the point within the target rectangle.
+	TargetMethod PointMethod `json:"target_method,omitempty"`
 	// Pressure specifies the touch pressure, range depends on controller implementation. Default: 0.
 	Pressure int `json:"pressure,omitempty"`
 	// Contact specifies the touch point identifier. Adb: finger index (0=first finger). Win32: mouse button (0=left, 1=right, 2=middle).
@@ -904,6 +943,27 @@ func ActInputText(input string) *Action {
 	}
 }
 
+// Win32Target selects a window by class/title regex, or the primary display with method "Desktop".
+type Win32Target struct {
+	Method      string `json:"method,omitempty"`
+	ClassRegex  string `json:"class_regex,omitempty"`
+	WindowRegex string `json:"window_regex,omitempty"`
+}
+
+// BindTargetParam changes the Win32 target for subsequent capture and input.
+type BindTargetParam struct {
+	Win32 Win32Target `json:"win32,omitzero"`
+	// BindTimeout is the wait in milliseconds. A pointer to zero searches once.
+	BindTimeout *int32 `json:"bind_timeout,omitempty"`
+}
+
+func (BindTargetParam) isActionParam() {}
+
+// ActBindTarget creates a BindTarget action.
+func ActBindTarget(p BindTargetParam) *Action {
+	return &Action{Type: ActionTypeBindTarget, Param: &p}
+}
+
 // StartAppParam defines parameters for start app action.
 type StartAppParam struct {
 	// Package specifies the package name or activity to start. Required.
@@ -958,6 +1018,8 @@ type ScrollParam struct {
 	// JSON accepts [x, y], which expands to a 1x1 offset at (x, y), or [x, y, w, h];
 	// the zero value omits the field, so the pipeline default or parent-node inheritance applies.
 	TargetOffset Rect `json:"target_offset,omitzero"`
+	// TargetMethod selects the point within the target rectangle.
+	TargetMethod PointMethod `json:"target_method,omitempty"`
 	// Dx specifies the horizontal scroll amount.
 	Dx int `json:"dx,omitempty"`
 	// Dy specifies the vertical scroll amount.

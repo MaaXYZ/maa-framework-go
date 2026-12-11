@@ -27,7 +27,7 @@ func TestCustomController_CreateFailureRollsBack(t *testing.T) {
 	customControllerCallbacksAgentsMutex.RLock()
 	before := len(customControllerCallbacksAgents)
 	customControllerCallbacksAgentsMutex.RUnlock()
-	replaceNativeForTest(t, &native.MaaCustomControllerCreate, func(unsafe.Pointer, uintptr) uintptr { return 0 })
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(unsafe.Pointer, uintptr, uint32, uint64) uintptr { return 0 })
 	for range 2 {
 		ctrl, err := NewBlankController()
 		require.Error(t, err)

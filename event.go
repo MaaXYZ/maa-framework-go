@@ -1,6 +1,7 @@
 package maa
 
 import (
+	"encoding/json"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,12 +43,8 @@ func unregisterEventCallback(id uint64) {
 	eventCallbacksMutex.Unlock()
 }
 
-// Event is the family name of a MaaFramework notification, such as
-// "Resource.Loading". The families match the MaaMsg_* defines in the upstream
-// MaaMsg.h one-to-one and carry no status: the full notification name is built
-// by appending a status suffix with Starting, Succeeded, or Failed. Incoming
-// notification names are split the same way, and a name without a recognized
-// suffix reports EventStatusUnknown.
+// Event identifies a MaaFramework notification such as Resource.Loading.
+// Most events append a status suffix. Node.Transition uses its name directly.
 type Event string
 
 // String returns the event family name itself, without a status suffix.
@@ -73,8 +70,10 @@ func (e Event) Failed() string {
 	return string(e) + ".Failed"
 }
 
-// MaaFramework notification event families, matching the MaaMsg_* defines in
-// the upstream MaaMsg.h one-to-one:
+// Cancelled returns the notification name for an externally stopped operation.
+func (e Event) Cancelled() string { return string(e) + ".Cancelled" }
+
+// MaaFramework notification event families delivered to resource, controller, tasker, and context sinks:
 //
 //   - EventResourceLoading: loading resource content; details decode as
 //     ResourceLoadingDetail.
@@ -89,21 +88,26 @@ func (e Event) Failed() string {
 //   - EventNodeNextList: scanning a node's next list; NodeNextListDetail.
 //   - EventNodeRecognition, EventNodeAction: a recognition or action step
 //     within a node; NodeRecognitionDetail and NodeActionDetail.
+//   - EventContextTask: a task invoked through a context; ContextTaskDetail.
+//   - EventNodeTransition: a scheduler edge without a status suffix; NodeTransitionDetail.
 //   - EventNodeWaitFreezes: see its own comment below.
 //
-// Most families report Starting when the operation begins and Succeeded or
-// Failed when it ends, with two upstream edge cases: a Controller.Action
-// reports Starting and Succeeded only for focused actions (actions posted
-// through the public Post methods are auto-focused upstream), while Failed is
-// reported for every failed action; and a Node.Action may end without a
-// terminal event when its task is stopped. Events with an unknown family name
+// Context and task families can also report Cancelled. TaskerTaskDetail.Status
+// carries the authoritative terminal status, including cancellation delivered
+// under a Succeeded or Failed name. Controller actions report Starting and
+// Succeeded only for focused actions and report Failed for all failures.
+// Plugin-only lifecycle notifications are delivered by the native plugin ABI.
+// Events with an unknown family name
 // are ignored, and an event whose details fail to decode is dropped without
 // invoking the sink. Detail payloads are decoded leniently: keys upstream
 // adds beyond the documented detail fields are ignored.
 const (
-	EventResourceLoading     = Event("Resource.Loading")
-	EventControllerAction    = Event("Controller.Action")
-	EventTaskerTask          = Event("Tasker.Task")
+	EventResourceLoading  = Event("Resource.Loading")
+	EventControllerAction = Event("Controller.Action")
+	EventTaskerTask       = Event("Tasker.Task")
+	EventContextTask      = Event("Context.Task")
+	// EventNodeTransition is a standalone notification without a status suffix.
+	EventNodeTransition      = Event("Node.Transition")
 	EventNodePipelineNode    = Event("Node.PipelineNode")
 	EventNodeRecognitionNode = Event("Node.RecognitionNode")
 	EventNodeActionNode      = Event("Node.ActionNode")
@@ -111,7 +115,7 @@ const (
 	EventNodeRecognition     = Event("Node.Recognition")
 	EventNodeAction          = Event("Node.Action")
 	// EventNodeWaitFreezes identifies wait-freezes lifecycle events: a single
-	// Starting when the wait loop is entered and a Succeeded or Failed on
+	// Starting when the wait loop is entered and a terminal notification on
 	// completion. There are no per-iteration progress events.
 	EventNodeWaitFreezes = Event("Node.WaitFreezes")
 )
@@ -125,13 +129,17 @@ const (
 	EventStatusStarting
 	EventStatusSucceeded
 	EventStatusFailed
+	EventStatusCancelled
 )
 
 // ResourceLoadingDetail contains information about resource loading events
 type ResourceLoadingDetail struct {
-	ResID uint64 `json:"res_id"`
-	Hash  string `json:"hash"`
-	Path  string `json:"path"`
+	// Terminal notifications and completed load snapshots include status and diagnostics.
+	Status Status           `json:"status,omitempty"`
+	Errors []map[string]any `json:"errors,omitempty"`
+	ResID  uint64           `json:"res_id"`
+	Hash   string           `json:"hash"`
+	Path   string           `json:"path"`
 	// Type is the kind of load the event reports: the upstream PostPathType
 	// serialized as its value name, one of "Bundle", "OcrModel", "Pipeline",
 	// or "Image".
@@ -149,58 +157,124 @@ type ControllerActionDetail struct {
 
 // TaskerTaskDetail contains information about tasker task events
 type TaskerTaskDetail struct {
+	// Status is authoritative on terminal notifications. The native runtime can
+	// deliver StatusCancelled under a Succeeded or Failed event name.
+	Status Status `json:"status,omitempty"`
+	Reason string `json:"reason,omitempty"`
 	TaskID uint64 `json:"task_id"`
 	Entry  string `json:"entry"`
 	UUID   string `json:"uuid"`
 	Hash   string `json:"hash"`
 }
 
+// ExecutionRef identifies the execution responsible for a context event.
+type ExecutionRef struct {
+	Kind string `json:"kind"`
+	ID   int64  `json:"id"`
+}
+
+// ContextEventDetail correlates a context notification with its parent task
+// and operation. Reason is set on terminal notifications and transitions.
+type ContextEventDetail struct {
+	ContextID    int64         `json:"context_id"`
+	ParentTaskID int64         `json:"parent_task_id"`
+	TaskParent   *ExecutionRef `json:"task_parent"`
+	Parent       *ExecutionRef `json:"parent"`
+	Reason       string        `json:"reason,omitempty"`
+}
+
+// ContextTaskDetail describes a child task invoked through a context.
+type ContextTaskDetail struct {
+	ContextEventDetail
+	TaskID int64  `json:"task_id"`
+	Entry  string `json:"entry"`
+}
+
+// NodeTransitionDetail describes a scheduler edge. FromNodeID is zero for entry.
+type NodeTransitionDetail struct {
+	ContextEventDetail
+	TaskID        int64  `json:"task_id"`
+	FromNodeID    int64  `json:"from_node_id"`
+	ToNodeID      int64  `json:"to_node_id"`
+	From          string `json:"from"`
+	To            string `json:"to"`
+	JumpBack      bool   `json:"jump_back,omitempty"`
+	RecognitionID int64  `json:"reco_id,omitempty"`
+}
+
 // NodePipelineNodeDetail contains information about pipeline node events
 type NodePipelineNodeDetail struct {
-	TaskID uint64 `json:"task_id"`
-	NodeID uint64 `json:"node_id"`
-	Name   string `json:"name"`
-	Focus  any    `json:"focus"`
+	ContextEventDetail
+	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
+	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
+	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
+	TaskID             uint64          `json:"task_id"`
+	NodeID             uint64          `json:"node_id"`
+	Name               string          `json:"name"`
+	Focus              any             `json:"focus"`
 }
 
 // NodeRecognitionNodeDetail contains information about recognition node events
 type NodeRecognitionNodeDetail struct {
-	TaskID uint64 `json:"task_id"`
-	NodeID uint64 `json:"node_id"`
-	Name   string `json:"name"`
-	Focus  any    `json:"focus"`
+	ContextEventDetail
+	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
+	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
+	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
+	TaskID             uint64          `json:"task_id"`
+	NodeID             uint64          `json:"node_id"`
+	Name               string          `json:"name"`
+	Focus              any             `json:"focus"`
 }
 
 // NodeActionNodeDetail contains information about action node events
 type NodeActionNodeDetail struct {
-	TaskID uint64 `json:"task_id"`
-	NodeID uint64 `json:"node_id"`
-	Name   string `json:"name"`
-	Focus  any    `json:"focus"`
+	ContextEventDetail
+	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
+	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
+	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
+	TaskID             uint64          `json:"task_id"`
+	NodeID             uint64          `json:"node_id"`
+	Name               string          `json:"name"`
+	Focus              any             `json:"focus"`
 }
 
 // NodeNextListDetail contains information about node next list events
 type NodeNextListDetail struct {
-	TaskID uint64     `json:"task_id"`
-	Name   string     `json:"name"`
-	List   []NextItem `json:"list"`
-	Focus  any        `json:"focus"`
+	ContextEventDetail
+	ListID        int64      `json:"list_id"`
+	NodeID        int64      `json:"node_id"`
+	Round         uint64     `json:"round"`
+	ListType      string     `json:"list_type"`
+	SelectedIndex *int       `json:"selected_index,omitempty"`
+	RecognitionID int64      `json:"reco_id,omitempty"`
+	TaskID        uint64     `json:"task_id"`
+	Name          string     `json:"name"`
+	List          []NextItem `json:"list"`
+	Focus         any        `json:"focus"`
 }
 
 // NodeRecognitionDetail contains information about node recognition events
 type NodeRecognitionDetail struct {
-	TaskID        uint64 `json:"task_id"`
-	RecognitionID uint64 `json:"reco_id"`
-	Name          string `json:"name"`
-	Focus         any    `json:"focus"`
+	ContextEventDetail
+	Pipeline           json.RawMessage `json:"pipeline,omitempty"`
+	Anchor             string          `json:"anchor,omitempty"`
+	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
+	TaskID             uint64          `json:"task_id"`
+	RecognitionID      uint64          `json:"reco_id"`
+	Name               string          `json:"name"`
+	Focus              any             `json:"focus"`
 }
 
 // NodeActionDetail contains information about node action events
 type NodeActionDetail struct {
-	TaskID   uint64 `json:"task_id"`
-	ActionID uint64 `json:"action_id"`
-	Name     string `json:"name"`
-	Focus    any    `json:"focus"`
+	ContextEventDetail
+	Pipeline      json.RawMessage `json:"pipeline,omitempty"`
+	RecognitionID int64           `json:"reco_id,omitempty"`
+	ActionDetails json.RawMessage `json:"action_details,omitempty"`
+	TaskID        uint64          `json:"task_id"`
+	ActionID      uint64          `json:"action_id"`
+	Name          string          `json:"name"`
+	Focus         any             `json:"focus"`
 }
 
 // NodeWaitFreezesDetail contains wait-freezes lifecycle data.
@@ -211,6 +285,7 @@ type NodeActionDetail struct {
 // stages, or "context" for a wait started via Context.WaitFreezes. Elapsed is
 // measured in milliseconds.
 type NodeWaitFreezesDetail struct {
+	ContextEventDetail
 	TaskID  uint64         `json:"task_id"`
 	WfID    int64          `json:"wf_id"`
 	Name    string         `json:"name"`
@@ -220,6 +295,16 @@ type NodeWaitFreezesDetail struct {
 	RecoIDs []int64        `json:"reco_ids,omitempty"`
 	Elapsed uint64         `json:"elapsed,omitempty"`
 	Focus   any            `json:"focus"`
+}
+
+// ContextTaskEventSink optionally receives child task lifecycle events.
+type ContextTaskEventSink interface {
+	OnContextTask(ctx *Context, event EventStatus, detail ContextTaskDetail)
+}
+
+// NodeTransitionEventSink optionally receives scheduler transitions.
+type NodeTransitionEventSink interface {
+	OnNodeTransition(ctx *Context, detail NodeTransitionDetail)
 }
 
 // ContextWaitFreezesEventSink optionally adds Node.WaitFreezes handling to a
@@ -245,6 +330,19 @@ func handleNodeWaitFreezes(sink any, handle uintptr, status EventStatus, details
 	s.OnNodeWaitFreezes(ctx, status, detail)
 }
 
+func dispatchContextDetail[T any](handle uintptr, data []byte, notify func(*Context, T)) {
+	var detail T
+	if err := unmarshalJSON(data, &detail); err != nil {
+		return
+	}
+	ctx := newCallbackContext(handle)
+	if ctx == nil {
+		return
+	}
+	defer ctx.invalidate()
+	notify(ctx, detail)
+}
+
 func parseEvent(msg string) (name string, status EventStatus) {
 	lastDot := strings.LastIndexByte(msg, '.')
 
@@ -253,6 +351,8 @@ func parseEvent(msg string) (name string, status EventStatus) {
 	}
 
 	switch msg[lastDot:] {
+	case ".Cancelled":
+		return msg[:lastDot], EventStatusCancelled
 	case ".Starting":
 		return msg[:lastDot], EventStatusStarting
 	case ".Succeeded":
@@ -462,6 +562,14 @@ func (c *eventCallback) handleRaw(handle uintptr, msg string, detailsJSON []byte
 
 	eventName, eventStatus := parseEvent(msg)
 	switch Event(eventName) {
+	case EventNodeTransition:
+		if sink, ok := c.sink.(NodeTransitionEventSink); ok && eventStatus == EventStatusUnknown {
+			dispatchContextDetail(handle, detailsJSON, sink.OnNodeTransition)
+		}
+	case EventContextTask:
+		if sink, ok := c.sink.(ContextTaskEventSink); ok {
+			dispatchContextDetail(handle, detailsJSON, func(ctx *Context, d ContextTaskDetail) { sink.OnContextTask(ctx, eventStatus, d) })
+		}
 	case EventResourceLoading:
 		handleResourceLoading(c.sink, handle, eventStatus, detailsJSON)
 	case EventControllerAction:

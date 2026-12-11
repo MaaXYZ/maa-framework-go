@@ -138,7 +138,7 @@ func (c *cleanupCallbackController) TouchUp(contact int32) bool {
 
 func TestCustomController_CallbackLifetimeAndCleanup(t *testing.T) {
 	var id uintptr
-	replaceNativeForTest(t, &native.MaaCustomControllerCreate, func(_ unsafe.Pointer, arg uintptr) uintptr { id = arg; return 876545 })
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(_ unsafe.Pointer, arg uintptr, _ uint32, _ uint64) uintptr { id = arg; return 876545 })
 	var owner *Controller
 	var cleanupCalls atomic.Int32
 	var destroyErr error
@@ -173,7 +173,7 @@ func TestCustomController_CallbackLifetimeAndCleanup(t *testing.T) {
 
 func TestCustomController_CleanupRejectsOrdinaryCallbacks(t *testing.T) {
 	var id uintptr
-	replaceNativeForTest(t, &native.MaaCustomControllerCreate, func(_ unsafe.Pointer, arg uintptr) uintptr { id = arg; return 876546 })
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(_ unsafe.Pointer, arg uintptr, _ uint32, _ uint64) uintptr { id = arg; return 876546 })
 	var owner *Controller
 	var clickCalls, keyUpCalls, touchUpCalls int
 	var keyUpDestroyErr, touchUpDestroyErr error
@@ -214,7 +214,7 @@ func TestCustomController_CleanupRejectsOrdinaryCallbacks(t *testing.T) {
 
 func TestCustomController_CleanupDrainsAdmittedCallbacks(t *testing.T) {
 	var id uintptr
-	replaceNativeForTest(t, &native.MaaCustomControllerCreate, func(_ unsafe.Pointer, arg uintptr) uintptr { id = arg; return 876547 })
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(_ unsafe.Pointer, arg uintptr, _ uint32, _ uint64) uintptr { id = arg; return 876547 })
 	keyUpEntered, touchUpEntered := make(chan struct{}), make(chan struct{})
 	releaseKeyUp, releaseTouchUp := make(chan struct{}), make(chan struct{})
 	unblockKeyUp, unblockTouchUp := jobConcurrencyRelease(releaseKeyUp), jobConcurrencyRelease(releaseTouchUp)
