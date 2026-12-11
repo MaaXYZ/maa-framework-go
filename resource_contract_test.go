@@ -3,6 +3,7 @@ package maa
 import (
 	"image"
 	"image/color"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -414,4 +415,37 @@ func TestResource_RegisterNilCustomRunnerRejected(t *testing.T) {
 	recs, err := res.GetCustomRecognitionList()
 	require.NoError(t, err)
 	require.Empty(t, recs)
+}
+
+func TestResource_GetLoadDetailDiagnostics(t *testing.T) {
+	res := createResource(t)
+	defer res.Destroy()
+	missing := filepath.Join(t.TempDir(), "absent")
+	job, err := res.PostBundle(missing)
+	require.NoError(t, err)
+	require.True(t, job.Wait().Failure())
+	detail, err := res.GetLoadDetail(job.ID())
+	require.NoError(t, err)
+	require.EqualValues(t, job.ID(), detail.ResID)
+	require.Equal(t, StatusFailure, detail.Status)
+	require.Len(t, detail.Errors, 1)
+	require.Equal(t, "path_not_found", detail.Errors[0]["code"])
+	file, ok := detail.Errors[0]["file"].(string)
+	require.True(t, ok)
+	require.Equal(t, missing, filepath.FromSlash(file))
+	require.NoError(t, res.Clear())
+	_, err = res.GetLoadDetail(job.ID())
+	require.Error(t, err)
+}
+
+func TestResource_ConfigureWeChatOCRRejectsEmptyEncoding(t *testing.T) {
+	// A custom encoder may legally return no bytes. Pass an empty buffer to
+	// the native option would be invalid, so the wrapper reports it instead.
+	resetJSONCodecForTest(t)
+	SetJSONEncoder(func(any) ([]byte, error) { return nil, nil })
+
+	res := createResource(t)
+	defer res.Destroy()
+	err := res.ConfigureWeChatOCR(WeChatOCRConfig{})
+	require.ErrorContains(t, err, "no bytes")
 }

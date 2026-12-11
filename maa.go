@@ -429,7 +429,7 @@ func SetRecoImageDraws(enabled bool) error {
 
 // SetRecoImageCacheBytes limits encoded recognition image bytes per tasker.
 // Zero disables new image caching. By default the byte budget is unlimited.
-func SetRecoImageCacheBytes(limit uintptr) error {
+func SetRecoImageCacheBytes(limit uint64) error {
 	return setObservationOption(native.MaaGlobalOption_RecoImageCacheBytes, unsafe.Pointer(&limit), unsafe.Sizeof(limit))
 }
 

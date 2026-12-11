@@ -1,6 +1,7 @@
 package maa
 
 import (
+	"errors"
 	"image"
 	"testing"
 	"time"
@@ -455,6 +456,69 @@ func TestTasker_PostStop(t *testing.T) {
 	require.NoError(t, err)
 	ok := stopJob.Wait().Success()
 	require.True(t, ok)
+}
+
+func TestTasker_StoppedTaskReportsCancelled(t *testing.T) {
+	ctrl := createBlankController(t)
+	t.Cleanup(func() {
+		// PostStop also stops the controller worker. Destroy may first enqueue
+		// an inactive action to establish that worker has drained.
+		require.Eventually(t, func() bool {
+			err := ctrl.Destroy()
+			if errors.Is(err, ErrInUse) {
+				return false
+			}
+			require.NoError(t, err)
+			return true
+		}, jobConcurrencyTimeout, time.Millisecond)
+	})
+	conn, err := ctrl.PostConnect()
+	require.NoError(t, err)
+	require.True(t, conn.Wait().Success())
+	res := createResource(t)
+	t.Cleanup(func() { require.NoError(t, res.Destroy()) })
+	tasker := createTasker(t)
+	t.Cleanup(func() { require.NoError(t, tasker.Destroy()) })
+	taskerBind(t, tasker, ctrl, res)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	unblock := jobConcurrencyRelease(release)
+	defer unblock()
+	require.NoError(t, res.RegisterCustomAction("Hold", CustomActionFunc(func(*Context, *CustomActionArg) bool {
+		close(started)
+		<-release
+		return true
+	})))
+	terminal := make(chan TaskerTaskDetail, 2)
+	require.NotZero(t, tasker.OnTaskerTask(func(_ EventStatus, detail TaskerTaskDetail) {
+		if detail.Entry == "Hold" && detail.Status.Done() {
+			terminal <- detail
+		}
+	}))
+	pipeline := NewPipeline()
+	pipeline.AddNode(NewNode("Hold").SetAction(ActCustom(CustomActionParam{CustomAction: "Hold"})))
+	running, err := tasker.PostTask("Hold", pipeline)
+	require.NoError(t, err)
+	jobConcurrencyAwait(t, started)
+	queued, err := tasker.PostTask("Hold", pipeline)
+	require.NoError(t, err)
+	stop, err := tasker.PostStop()
+	require.NoError(t, err)
+	unblock()
+	require.True(t, stop.Wait().Success())
+	for _, job := range []*TaskJob{running, queued} {
+		require.True(t, job.Wait().Cancelled())
+		require.True(t, job.Done())
+		require.False(t, job.Failure())
+		require.Equal(t, "cancelled", job.Status().String())
+		detail, err := job.GetDetail()
+		require.NoError(t, err)
+		require.Equal(t, StatusCancelled, detail.Status)
+		event := jobConcurrencyAwait(t, terminal)
+		require.EqualValues(t, detail.ID, event.TaskID)
+		require.Equal(t, StatusCancelled, event.Status)
+		require.Equal(t, "cancelled", event.Reason)
+	}
 }
 
 func TestTasker_GetResource(t *testing.T) {

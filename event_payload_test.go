@@ -32,6 +32,12 @@ func TestParseEvent(t *testing.T) {
 			status: EventStatusStarting,
 		},
 		{
+			name:   "CancelledSuffix",
+			msg:    "Node.Action.Cancelled",
+			expect: "Node.Action",
+			status: EventStatusCancelled,
+		},
+		{
 			name:   "FamilyNameWithoutStatusSuffix",
 			msg:    "Resource.Loading",
 			expect: "Resource.Loading",
@@ -299,4 +305,39 @@ func TestEvent_FocusDecoding(t *testing.T) {
 			require.Equal(t, tc.expect, got)
 		})
 	}
+}
+
+func TestEvent_RuntimeObservationCorrelation(t *testing.T) {
+	_, tasker := bindTaskerWithBlankControllerForTest(t)
+	transitions := make(chan NodeTransitionDetail, 1)
+	require.NotZero(t, tasker.OnNodeTransitionInContext(func(_ *Context, detail NodeTransitionDetail) { transitions <- detail }))
+	require.NoError(t, SetCaptureConfig(true))
+	t.Cleanup(func() { require.NoError(t, SetCaptureConfig(false)) })
+	recognitions := make(chan NodeRecognitionDetail, 1)
+	require.NotZero(t, tasker.OnNodeRecognitionInContext(func(_ *Context, status EventStatus, detail NodeRecognitionDetail) {
+		if status == EventStatusSucceeded {
+			recognitions <- detail
+		}
+	}))
+	pipeline := NewPipeline()
+	pipeline.AddNode(NewNode("Entry").SetAction(ActDoNothing()))
+	job, err := tasker.PostTask("Entry", pipeline)
+	require.NoError(t, err)
+	require.True(t, job.Wait().Success())
+	transition := jobConcurrencyAwait(t, transitions)
+	require.Equal(t, "entry", transition.Reason)
+	require.Zero(t, transition.FromNodeID)
+	require.NotZero(t, transition.ToNodeID)
+	require.Equal(t, "Entry", transition.To)
+	reco := jobConcurrencyAwait(t, recognitions)
+	require.Equal(t, transition.ContextID, reco.ContextID)
+	require.NotZero(t, reco.ContextID)
+	require.NotEmpty(t, reco.Pipeline)
+	require.NotEmpty(t, reco.RecognitionDetails)
+	status, err := tasker.GetRecognitionImageStatus(int64(reco.RecognitionID))
+	require.NoError(t, err)
+	require.NotEmpty(t, status)
+	require.NoError(t, tasker.ClearCache())
+	_, err = tasker.GetRecognitionImageStatus(int64(reco.RecognitionID))
+	require.Error(t, err)
 }

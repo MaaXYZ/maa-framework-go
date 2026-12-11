@@ -27,6 +27,11 @@ func TestEvent_String(t *testing.T) {
 			expect: "Tasker.Task",
 		},
 		{
+			name:   "ContextTask",
+			event:  EventContextTask,
+			expect: "Context.Task",
+		},
+		{
 			name:   "NodePipelineNode",
 			event:  EventNodePipelineNode,
 			expect: "Node.PipelineNode",
@@ -55,6 +60,11 @@ func TestEvent_String(t *testing.T) {
 			name:   "NodeAction",
 			event:  EventNodeAction,
 			expect: "Node.Action",
+		},
+		{
+			name:   "NodeTransition",
+			event:  EventNodeTransition,
+			expect: "Node.Transition",
 		},
 		{
 			name:   "NodeWaitFreezes",
@@ -159,6 +169,37 @@ func TestEvent_Failed(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := tc.event.Failed()
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}
+
+func TestEvent_Cancelled(t *testing.T) {
+	testCases := []struct {
+		name   string
+		event  Event
+		expect string
+	}{
+		{
+			name:   "TaskerTask",
+			event:  EventTaskerTask,
+			expect: "Tasker.Task.Cancelled",
+		},
+		{
+			name:   "NodeAction",
+			event:  EventNodeAction,
+			expect: "Node.Action.Cancelled",
+		},
+		{
+			name:   "ContextTask",
+			event:  EventContextTask,
+			expect: "Context.Task.Cancelled",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.event.Cancelled()
 			require.Equal(t, tc.expect, got)
 		})
 	}

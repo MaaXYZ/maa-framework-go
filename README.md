@@ -54,8 +54,6 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 - **Go 1.25 or later**
 - **MaaFramework** - Tracks the latest MaaFramework release, including prereleases; compatibility with older releases is not guaranteed. The header badge records the MaaFramework release that passed unit tests before this binding's latest release; it is a tested baseline, not a version requirement.
 
-On the development branch, use a complete MaaFramework SDK starting at `v6.1.0-beta.1`, including `MaaControlUnit` and the selected backends. The new HarmonyOS, IPC, and Windows child-session symbols are required during `Init` on every platform. Upgrade AgentClient and AgentServer together for protocol v9. After an external stop, `job.Cancelled()` reports the final status for interrupted and queued tasks. In task event handlers, read `TaskerTaskDetail.Status` because the native runtime can emit a legacy terminal event name.
-
 ## Installation
 
 ### 1. Install Go Package
