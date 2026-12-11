@@ -241,6 +241,11 @@ func TestStatus_Done(t *testing.T) {
 			status: StatusFailure,
 			expect: true,
 		},
+		{
+			name:   "IsStatusCancelled",
+			status: StatusCancelled,
+			expect: true,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -281,6 +286,11 @@ func TestStatus_String(t *testing.T) {
 			name:   "StatusFailure",
 			status: StatusFailure,
 			expect: "failure",
+		},
+		{
+			name:   "StatusCancelled",
+			status: StatusCancelled,
+			expect: "cancelled",
 		},
 		{
 			name:   "UnknownValue",
