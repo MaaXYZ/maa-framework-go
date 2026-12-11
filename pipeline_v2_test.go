@@ -600,22 +600,32 @@ func TestPipelineV2NativeAnchorShorthandRoundTrip(t *testing.T) {
 }
 
 func TestPipelinePointMethodsRoundTrip(t *testing.T) {
-	for _, action := range []*Action{
-		ActClick(ClickParam{TargetMethod: PointMethodCenter}),
-		ActLongPress(LongPressParam{TargetMethod: PointMethodUniform}),
-		ActTouchDown(TouchDownParam{TargetMethod: PointMethodUniformInset}),
-		ActTouchMove(TouchMoveParam{TargetMethod: PointMethodGaussian}),
-		ActScroll(ScrollParam{TargetMethod: PointMethodCenter}),
-		ActSwipe(SwipeParam{BeginMethod: PointMethodCenter, EndMethod: PointMethodUniformInset}),
-		ActMultiSwipe(MultiSwipeItem{BeginMethod: PointMethodUniform, EndMethod: PointMethodGaussian}),
+	for _, tc := range []struct {
+		action *Action
+		param  string
+	}{
+		{ActClick(ClickParam{TargetMethod: PointMethodCenter}),
+			`{"target_method":"Center"}`},
+		{ActLongPress(LongPressParam{TargetMethod: PointMethodUniform}),
+			`{"target_method":"Uniform"}`},
+		{ActTouchDown(TouchDownParam{TargetMethod: PointMethodUniformInset}),
+			`{"target_method":"UniformInset"}`},
+		{ActTouchMove(TouchMoveParam{TargetMethod: PointMethodGaussian}),
+			`{"target_method":"Gaussian"}`},
+		{ActScroll(ScrollParam{TargetMethod: PointMethodCenter}),
+			`{"target_method":"Center"}`},
+		{ActSwipe(SwipeParam{BeginMethod: PointMethodCenter, EndMethod: PointMethodUniformInset}),
+			`{"begin_method":"Center","end_method":"UniformInset"}`},
+		{ActMultiSwipe(MultiSwipeItem{BeginMethod: PointMethodUniform, EndMethod: PointMethodGaussian}),
+			`{"swipes":[{"begin_method":"Uniform","end_method":"Gaussian"}]}`},
 	} {
-		t.Run(string(action.Type), func(t *testing.T) {
-			encoded, err := json.Marshal(action)
+		t.Run(string(tc.action.Type), func(t *testing.T) {
+			encoded, err := json.Marshal(tc.action)
 			require.NoError(t, err)
-			require.Contains(t, string(encoded), "_method")
+			require.JSONEq(t, `{"type":"`+string(tc.action.Type)+`","param":`+tc.param+`}`, string(encoded))
 			var decoded Action
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
-			require.Equal(t, *action, decoded)
+			require.Equal(t, *tc.action, decoded)
 		})
 	}
 }
