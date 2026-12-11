@@ -437,3 +437,15 @@ func TestResource_GetLoadDetailDiagnostics(t *testing.T) {
 	_, err = res.GetLoadDetail(job.ID())
 	require.Error(t, err)
 }
+
+func TestResource_ConfigureWeChatOCRRejectsEmptyEncoding(t *testing.T) {
+	// A custom encoder may legally return no bytes. Pass an empty buffer to
+	// the native option would be invalid, so the wrapper reports it instead.
+	resetJSONCodecForTest(t)
+	SetJSONEncoder(func(any) ([]byte, error) { return nil, nil })
+
+	res := createResource(t)
+	defer res.Destroy()
+	err := res.ConfigureWeChatOCR(WeChatOCRConfig{})
+	require.ErrorContains(t, err, "no bytes")
+}

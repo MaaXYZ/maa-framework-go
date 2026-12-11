@@ -885,7 +885,7 @@ func (r *Resource) ConfigureWeChatOCR(config WeChatOCRConfig) error {
 		return err
 	}
 	if len(data) == 0 {
-		return errors.New("empty WeChatOCR configuration")
+		return errors.New("WeChatOCR configuration encoded to no bytes")
 	}
 	return r.setOption(native.MaaResOption_WeChatOCR, unsafe.Pointer(&data[0]), uintptr(len(data)))
 }
