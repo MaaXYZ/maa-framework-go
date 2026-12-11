@@ -163,3 +163,34 @@ func TestEvent_Failed(t *testing.T) {
 		})
 	}
 }
+
+func TestEvent_Cancelled(t *testing.T) {
+	testCases := []struct {
+		name   string
+		event  Event
+		expect string
+	}{
+		{
+			name:   "TaskerTask",
+			event:  EventTaskerTask,
+			expect: "Tasker.Task.Cancelled",
+		},
+		{
+			name:   "NodeAction",
+			event:  EventNodeAction,
+			expect: "Node.Action.Cancelled",
+		},
+		{
+			name:   "ContextTask",
+			event:  EventContextTask,
+			expect: "Context.Task.Cancelled",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.event.Cancelled()
+			require.Equal(t, tc.expect, got)
+		})
+	}
+}
