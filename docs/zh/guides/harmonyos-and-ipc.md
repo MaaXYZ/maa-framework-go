@@ -20,7 +20,7 @@ ctrl, err := maa.NewHarmonyOSControllerWithOptions(hdcPath, serial)
 
 已有监听中的 Provider 时，将其 JSON 连接描述传给 `maa.NewIPCController`。原生后端要求 `tcp://127.0.0.1:<port>` 端点和非空令牌。连接描述含凭据，请勿写入日志或持久化配置。构造控制器不会向 Provider 验证令牌，实际握手发生在 `PostConnect`。
 
-在 Windows 上，`maa.StartWin32ChildSessionProvider()` 在当前用户的 RDP 子桌面启动 SDK 随附的 `MaaControllerProvider.exe`，返回 `(session, descriptor, err)`。Windows 可能弹出授权或登录提示，请勿在 UI 线程上调用。将 `descriptor` 直接传给 `maa.NewIPCController`，并在使用控制器期间保留 `session`。清理时依次销毁 Tasker、控制器和子会话。销毁子会话会停止其 Provider 并断开子桌面，子桌面中打开的应用仍会运行。参见 [原生 IPC 接口约定](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.1/docs/zh_cn/rfcs/IpcController.md)。
+在 Windows 上，`maa.StartWin32ChildSessionProvider()` 在当前用户的 RDP 子桌面启动 SDK 随附的 `MaaControllerProvider.exe`，返回 `(session, descriptor, err)`。Windows 可能弹出授权或登录提示，请勿在 UI 线程上调用。将 `descriptor` 直接传给 `maa.NewIPCController`，并在使用控制器期间保留 `session`。清理时依次销毁 Tasker、控制器和子会话。销毁子会话会停止其 Provider 并断开子桌面，子桌面中打开的应用仍会运行。参见 [上游子会话指南](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.2/docs/zh_cn/2.5-IPC控制器.md)。
 
 两个构造器都返回拥有原生句柄且尚未连接的控制器。绑定 Tasker 或提交操作前请调用 `PostConnect`，检查提交错误并等待任务成功。IPC 的功能标志由 Provider 在握手中通告，决定输入方式与坐标换算，Go 端无需设置。随附的 Windows Provider 控制整个子桌面，不支持 `BindTarget`。参见 [上游 IPC 指南](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/zh_cn/2.5-IPC控制器.md)。
 

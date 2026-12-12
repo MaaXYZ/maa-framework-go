@@ -40,6 +40,7 @@
 ## 特性
 
 - **跨平台控制器** - ADB、HarmonyOS（HDC）、iOS、Win32、Linux、macOS、PlayCover、Android Native 与 IPC
+- **macOS 后台手势** - `macos.InputGesture` 可驱动未经 PlayCover 运行的原生 iOS 应用；仅支持触点 0，需要辅助功能权限，不支持滚动或仅悬停的移动
 - **录制与回放** - 将控制器操作记录为 JSONL，并用于调试与回归测试
 - **虚拟手柄控制器**（仅 Windows）- 通过 ViGEm 实现手柄自动化
 - **Toolkit 工具能力** - 发现 ADB、iOS 设备和桌面窗口，管理 macOS 自动化权限

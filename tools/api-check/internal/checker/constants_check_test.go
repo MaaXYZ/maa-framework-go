@@ -153,22 +153,24 @@ const (
 		cHeader: maaDefHeaderRel,
 		cSource: "#define MaaMacOSInputMethod_None 0ULL\n" +
 			"#define MaaMacOSInputMethod_GlobalEvent 1ULL\n" +
-			"#define MaaMacOSInputMethod_PostToPid (1ULL << 1)\n",
+			"#define MaaMacOSInputMethod_PostToPid (1ULL << 1)\n" +
+			"#define MaaMacOSInputMethod_Gesture (1ULL << 2)\n",
 		goSource: `type InputMethod uint64
 
 const (
 	InputNone        InputMethod = 0
 	InputGlobalEvent InputMethod = 1
 	InputPostToPid   InputMethod = 1 << 1
+	InputGesture     InputMethod = 1 << 2
 )
 `,
-		goRemove:            "InputPostToPid",
-		cRemove:             "#define MaaMacOSInputMethod_PostToPid",
-		cMismatchFrom:       "#define MaaMacOSInputMethod_PostToPid (1ULL << 1)",
-		cMismatchTo:         "#define MaaMacOSInputMethod_PostToPid (1ULL << 2)",
-		cMissingInGoLogical: "PostToPid",
-		goMissingInCLogical: "PostToPid",
-		mismatchName:        "PostToPid",
+		goRemove:            "InputGesture",
+		cRemove:             "#define MaaMacOSInputMethod_Gesture",
+		cMismatchFrom:       "#define MaaMacOSInputMethod_Gesture (1ULL << 2)",
+		cMismatchTo:         "#define MaaMacOSInputMethod_Gesture (1ULL << 3)",
+		cMissingInGoLogical: "Gesture",
+		goMissingInCLogical: "Gesture",
+		mismatchName:        "Gesture",
 	},
 	"ios.screencap": {
 		cHeader: maaDefHeaderRel,

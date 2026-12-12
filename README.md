@@ -40,6 +40,7 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 ## Features
 
 - **Cross-platform Controllers** - ADB, HarmonyOS (HDC), iOS, Win32, Linux, macOS, PlayCover, Android Native, and IPC
+- **macOS Background Gestures** - `macos.InputGesture` drives native iOS apps without PlayCover; contact 0 only, requires Accessibility permission, no scrolling or hover-only movement
 - **Recording and Replay** - Capture controller operations to JSONL, then replay them for debugging and regression testing
 - **Virtual Gamepad Controller** (Windows only) - Gamepad automation via ViGEm
 - **Toolkit Utilities** - Find ADB and iOS devices and desktop windows; manage macOS automation permissions

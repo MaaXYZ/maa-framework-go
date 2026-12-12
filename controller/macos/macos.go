@@ -32,4 +32,10 @@ const (
 	// the target process using CGEventPostToPid. Medium compatibility,
 	// requires Accessibility permission, supports background input.
 	InputPostToPid InputMethod = 1 << 1
+	// InputGesture selects experimental background gestures for native iOS
+	// apps running on macOS without PlayCover. Requires Accessibility
+	// permission. Only contact 0 is supported. Scroll and hover-only movement
+	// are not supported. A native build without Gesture support accepts the
+	// value but logs an unknown input method and leaves input unavailable.
+	InputGesture InputMethod = 1 << 2
 )
