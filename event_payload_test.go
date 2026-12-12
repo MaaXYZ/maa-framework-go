@@ -99,7 +99,7 @@ func TestEvent_NodeWaitFreezesStartingPayloadShape(t *testing.T) {
 		`{"task_id":17,"wf_id":23,"name":"Click","phase":"pre","roi":[1,2,3,4],"param":{"time":120,"threshold":0.95},"focus":null}`))
 
 	require.Equal(t, 1, calls)
-	require.Equal(t, uint64(17), got.TaskID)
+	require.Equal(t, int64(17), got.TaskID)
 	require.Nil(t, got.RecoIDs)
 	require.Zero(t, got.Elapsed)
 }
@@ -119,7 +119,7 @@ func TestEvent_TaskerTaskDetailDecode(t *testing.T) {
 		`{"task_id":101,"entry":"Entry","uuid":"6b3d2f01-9c44-4e2f-8e97-1b2b3c4d5e6f","hash":"0123abcd"}`))
 
 	require.Equal(t, 1, calls)
-	require.Equal(t, uint64(101), got.TaskID)
+	require.Equal(t, int64(101), got.TaskID)
 	require.Equal(t, "Entry", got.Entry)
 	require.Equal(t, "6b3d2f01-9c44-4e2f-8e97-1b2b3c4d5e6f", got.UUID)
 	require.Equal(t, "0123abcd", got.Hash)
@@ -138,7 +138,7 @@ func TestEvent_NodeNextListDetailDecode(t *testing.T) {
 		`{"task_id":5,"name":"A","list":[{"name":"B"},{"name":"C","jump_back":true,"anchor":true}],"focus":null}`))
 
 	require.Equal(t, 1, calls)
-	require.Equal(t, uint64(5), got.TaskID)
+	require.Equal(t, int64(5), got.TaskID)
 	require.Equal(t, "A", got.Name)
 	require.Equal(t, []NextItem{
 		{Name: "B"},
@@ -157,8 +157,8 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodePipelineNode.Starting(), []byte(
 			`{"task_id":7,"node_id":100000001,"name":"A","focus":null}`))
-		require.Equal(t, uint64(7), got.TaskID)
-		require.Equal(t, uint64(100000001), got.NodeID)
+		require.Equal(t, int64(7), got.TaskID)
+		require.Equal(t, int64(100000001), got.NodeID)
 		require.Equal(t, "A", got.Name)
 	})
 	t.Run("RecognitionNodeNodeID", func(t *testing.T) {
@@ -169,7 +169,7 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeRecognitionNode.Failed(), []byte(
 			`{"task_id":7,"node_id":100000002,"name":"R","focus":null}`))
-		require.Equal(t, uint64(100000002), got.NodeID)
+		require.Equal(t, int64(100000002), got.NodeID)
 		require.Equal(t, "R", got.Name)
 	})
 	t.Run("ActionNodeNodeID", func(t *testing.T) {
@@ -180,7 +180,7 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeActionNode.Succeeded(), []byte(
 			`{"task_id":7,"node_id":100000003,"name":"Act","focus":null}`))
-		require.Equal(t, uint64(100000003), got.NodeID)
+		require.Equal(t, int64(100000003), got.NodeID)
 		require.Equal(t, "Act", got.Name)
 	})
 	t.Run("RecognitionRecoID", func(t *testing.T) {
@@ -191,7 +191,7 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeRecognition.Starting(), []byte(
 			`{"task_id":7,"reco_id":300000001,"name":"Rec","focus":null}`))
-		require.Equal(t, uint64(300000001), got.RecognitionID)
+		require.Equal(t, int64(300000001), got.RecognitionID)
 		require.Equal(t, "Rec", got.Name)
 	})
 	t.Run("ActionActionID", func(t *testing.T) {
@@ -202,7 +202,7 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeAction.Failed(), []byte(
 			`{"task_id":7,"action_id":400000001,"name":"Do","focus":null}`))
-		require.Equal(t, uint64(400000001), got.ActionID)
+		require.Equal(t, int64(400000001), got.ActionID)
 		require.Equal(t, "Do", got.Name)
 	})
 }
@@ -223,7 +223,7 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 		(&eventCallback{sink: sink}).handleRaw(98766, EventResourceLoading.Starting(), []byte(
 			`{"res_id":9,"path":"/res","type":"Bundle","hash":"abc"}`))
 		require.Equal(t, 1, calls)
-		require.Equal(t, uint64(9), got.ResID)
+		require.Equal(t, int64(9), got.ResID)
 		require.Equal(t, "/res", got.Path)
 		require.Equal(t, "abc", got.Hash)
 	})
@@ -238,7 +238,7 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeRecognition.Succeeded(), []byte(
 			`{"task_id":7,"reco_id":300000002,"name":"R","focus":null,"anchor":"A0","reco_details":{"box":[1,2,3,4]}}`))
 		require.Equal(t, 1, calls)
-		require.Equal(t, uint64(300000002), got.RecognitionID)
+		require.Equal(t, int64(300000002), got.RecognitionID)
 		require.Equal(t, "R", got.Name)
 	})
 	t.Run("PipelineNodeTerminalDetailKeys", func(t *testing.T) {
@@ -252,7 +252,7 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodePipelineNode.Succeeded(), []byte(
 			`{"task_id":7,"node_id":100000004,"name":"N","focus":null,"node_details":{"focus":true},"reco_details":null,"action_details":null}`))
 		require.Equal(t, 1, calls)
-		require.Equal(t, uint64(100000004), got.NodeID)
+		require.Equal(t, int64(100000004), got.NodeID)
 		require.Equal(t, "N", got.Name)
 	})
 }
@@ -334,10 +334,10 @@ func TestEvent_RuntimeObservationCorrelation(t *testing.T) {
 	require.NotZero(t, reco.ContextID)
 	require.NotEmpty(t, reco.Pipeline)
 	require.NotEmpty(t, reco.RecognitionDetails)
-	status, err := tasker.GetRecognitionImageStatus(int64(reco.RecognitionID))
+	status, err := tasker.GetRecognitionImageStatus(reco.RecognitionID)
 	require.NoError(t, err)
 	require.NotEmpty(t, status)
 	require.NoError(t, tasker.ClearCache())
-	_, err = tasker.GetRecognitionImageStatus(int64(reco.RecognitionID))
+	_, err = tasker.GetRecognitionImageStatus(reco.RecognitionID)
 	require.Error(t, err)
 }

@@ -515,7 +515,7 @@ func TestTasker_StoppedTaskReportsCancelled(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, StatusCancelled, detail.Status)
 		event := jobConcurrencyAwait(t, terminal)
-		require.EqualValues(t, detail.ID, event.TaskID)
+		require.Equal(t, detail.ID, event.TaskID)
 		require.Equal(t, StatusCancelled, event.Status)
 		require.Equal(t, "cancelled", event.Reason)
 	}

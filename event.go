@@ -137,7 +137,7 @@ type ResourceLoadingDetail struct {
 	// Terminal notifications and completed load snapshots include status and diagnostics.
 	Status Status           `json:"status,omitempty"`
 	Errors []map[string]any `json:"errors,omitempty"`
-	ResID  uint64           `json:"res_id"`
+	ResID  int64            `json:"res_id"`
 	Hash   string           `json:"hash"`
 	Path   string           `json:"path"`
 	// Type is the kind of load the event reports: the upstream PostPathType
@@ -148,7 +148,7 @@ type ResourceLoadingDetail struct {
 
 // ControllerActionDetail contains information about controller action events
 type ControllerActionDetail struct {
-	CtrlID uint64         `json:"ctrl_id"`
+	CtrlID int64          `json:"ctrl_id"`
 	UUID   string         `json:"uuid"`
 	Action string         `json:"action"`
 	Param  map[string]any `json:"param"`
@@ -161,7 +161,7 @@ type TaskerTaskDetail struct {
 	// deliver StatusCancelled under a Succeeded or Failed event name.
 	Status Status `json:"status,omitempty"`
 	Reason string `json:"reason,omitempty"`
-	TaskID uint64 `json:"task_id"`
+	TaskID int64  `json:"task_id"`
 	Entry  string `json:"entry"`
 	UUID   string `json:"uuid"`
 	Hash   string `json:"hash"`
@@ -208,8 +208,8 @@ type NodePipelineNodeDetail struct {
 	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
 	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
 	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
-	TaskID             uint64          `json:"task_id"`
-	NodeID             uint64          `json:"node_id"`
+	TaskID             int64           `json:"task_id"`
+	NodeID             int64           `json:"node_id"`
 	Name               string          `json:"name"`
 	Focus              any             `json:"focus"`
 }
@@ -220,8 +220,8 @@ type NodeRecognitionNodeDetail struct {
 	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
 	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
 	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
-	TaskID             uint64          `json:"task_id"`
-	NodeID             uint64          `json:"node_id"`
+	TaskID             int64           `json:"task_id"`
+	NodeID             int64           `json:"node_id"`
 	Name               string          `json:"name"`
 	Focus              any             `json:"focus"`
 }
@@ -232,8 +232,8 @@ type NodeActionNodeDetail struct {
 	NodeDetails        json.RawMessage `json:"node_details,omitempty"`
 	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
 	ActionDetails      json.RawMessage `json:"action_details,omitempty"`
-	TaskID             uint64          `json:"task_id"`
-	NodeID             uint64          `json:"node_id"`
+	TaskID             int64           `json:"task_id"`
+	NodeID             int64           `json:"node_id"`
 	Name               string          `json:"name"`
 	Focus              any             `json:"focus"`
 }
@@ -247,7 +247,7 @@ type NodeNextListDetail struct {
 	ListType      string     `json:"list_type"`
 	SelectedIndex *int       `json:"selected_index,omitempty"`
 	RecognitionID int64      `json:"reco_id,omitempty"`
-	TaskID        uint64     `json:"task_id"`
+	TaskID        int64      `json:"task_id"`
 	Name          string     `json:"name"`
 	List          []NextItem `json:"list"`
 	Focus         any        `json:"focus"`
@@ -259,8 +259,8 @@ type NodeRecognitionDetail struct {
 	Pipeline           json.RawMessage `json:"pipeline,omitempty"`
 	Anchor             string          `json:"anchor,omitempty"`
 	RecognitionDetails json.RawMessage `json:"reco_details,omitempty"`
-	TaskID             uint64          `json:"task_id"`
-	RecognitionID      uint64          `json:"reco_id"`
+	TaskID             int64           `json:"task_id"`
+	RecognitionID      int64           `json:"reco_id"`
 	Name               string          `json:"name"`
 	Focus              any             `json:"focus"`
 }
@@ -271,8 +271,8 @@ type NodeActionDetail struct {
 	Pipeline      json.RawMessage `json:"pipeline,omitempty"`
 	RecognitionID int64           `json:"reco_id,omitempty"`
 	ActionDetails json.RawMessage `json:"action_details,omitempty"`
-	TaskID        uint64          `json:"task_id"`
-	ActionID      uint64          `json:"action_id"`
+	TaskID        int64           `json:"task_id"`
+	ActionID      int64           `json:"action_id"`
 	Name          string          `json:"name"`
 	Focus         any             `json:"focus"`
 }
@@ -286,7 +286,7 @@ type NodeActionDetail struct {
 // measured in milliseconds.
 type NodeWaitFreezesDetail struct {
 	ContextEventDetail
-	TaskID  uint64         `json:"task_id"`
+	TaskID  int64          `json:"task_id"`
 	WfID    int64          `json:"wf_id"`
 	Name    string         `json:"name"`
 	Phase   string         `json:"phase"`

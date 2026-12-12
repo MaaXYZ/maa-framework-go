@@ -16,7 +16,7 @@ func TestEvent_NodeWaitFreezesDispatch(t *testing.T) {
 				calls++
 				captured = ctx
 				require.Equal(t, status, got)
-				require.Equal(t, uint64(17), detail.TaskID)
+				require.Equal(t, int64(17), detail.TaskID)
 				require.Equal(t, int64(23), detail.WfID)
 				require.Equal(t, "Click", detail.Name)
 				require.Equal(t, "pre", detail.Phase)

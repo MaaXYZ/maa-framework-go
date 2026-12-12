@@ -48,7 +48,7 @@ func TestCustomRecognition_MissResults(t *testing.T) {
 			defer tasker.Destroy()
 			taskerBind(t, tasker, ctrl, res)
 
-			events := make(chan uint64, 1)
+			events := make(chan int64, 1)
 			sinkID := tasker.OnNodeRecognitionInContext(func(_ *Context, status EventStatus, detail NodeRecognitionDetail) {
 				if status == EventStatusFailed {
 					events <- detail.RecognitionID
@@ -68,7 +68,7 @@ func TestCustomRecognition_MissResults(t *testing.T) {
 
 			select {
 			case id := <-events:
-				detail, err := tasker.GetRecognitionDetail(int64(id))
+				detail, err := tasker.GetRecognitionDetail(id)
 				require.NoError(t, err)
 				require.NotNil(t, detail)
 				require.False(t, detail.Hit)

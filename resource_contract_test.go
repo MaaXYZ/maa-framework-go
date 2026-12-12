@@ -288,7 +288,7 @@ func TestResource_ResourceLoadingSinkEvents(t *testing.T) {
 	events := recorder.snapshot()
 	require.Len(t, events, 2)
 	for _, detail := range []ResourceLoadingDetail{startingDetail, succeededDetail} {
-		require.Greater(t, detail.ResID, uint64(0))
+		require.Greater(t, detail.ResID, int64(0))
 		require.Equal(t, "Bundle", detail.Type)
 		require.True(t, strings.HasSuffix(detail.Path, "test/data_set/PipelineSmoking/resource"),
 			"path %q should end with the posted bundle directory", detail.Path)
@@ -426,7 +426,7 @@ func TestResource_GetLoadDetailDiagnostics(t *testing.T) {
 	require.True(t, job.Wait().Failure())
 	detail, err := res.GetLoadDetail(job.ID())
 	require.NoError(t, err)
-	require.EqualValues(t, job.ID(), detail.ResID)
+	require.Equal(t, job.ID(), detail.ResID)
 	require.Equal(t, StatusFailure, detail.Status)
 	require.Len(t, detail.Errors, 1)
 	require.Equal(t, "path_not_found", detail.Errors[0]["code"])
