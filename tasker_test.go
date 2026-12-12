@@ -642,10 +642,8 @@ func TestTasker_OverridePipeline(t *testing.T) {
 	overridePipeline.AddNode(overrideNode)
 
 	// Test OverridePipeline with a Pipeline object
-	got := taskJob.OverridePipeline(overridePipeline)
-	// Note: OverridePipeline may return false if the task has already completed
-	// The important thing is that it doesn't panic and executes correctly
-	t.Logf("OverridePipeline result: %v", got)
+	err = taskJob.OverridePipeline(overridePipeline)
+	t.Logf("OverridePipeline error: %v", err)
 
 	// Wait for task to complete
 	success := taskJob.Wait().Success()
