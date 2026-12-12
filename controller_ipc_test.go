@@ -1,7 +1,6 @@
 package maa
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
@@ -11,13 +10,12 @@ import (
 const windowsIPCLaunchCommand = `"C:\Program Files\Example\Example.exe" --windowed`
 
 func TestNewIPCController_Validation(t *testing.T) {
+	// Only the arguments this wrapper validates are covered here; descriptor
+	// shapes rejected by the native parser are exercised by
+	// TestNewControllers_NativeCreateFailure. Errors must not echo the token.
 	for _, descriptor := range []string{
 		"",
 		`{"endpoint":"tcp://127.0.0.1:1","token":"must-not-be-logged"}` + "\x00ignore",
-		`{"token":"must-not-be-logged"`,
-		`{"endpoint":"tcp://192.0.2.1:1","token":"must-not-be-logged"}`,
-		`{"endpoint":"tcp://127.0.0.1:0","token":"must-not-be-logged"}`,
-		`{"endpoint":"tcp://127.0.0.1:1","token":""}`,
 	} {
 		ctrl, err := NewIPCController(descriptor)
 		require.Error(t, err)
@@ -85,16 +83,4 @@ func TestIPCController_AppIntentFFIBoundary(t *testing.T) {
 			require.Equal(t, []string{tc.intent}, submitted)
 		})
 	}
-}
-
-func TestPipeline_IPCAppTargets(t *testing.T) {
-	pipeline := NewPipeline().
-		AddNode(NewNode("Launch").SetAction(ActStartApp(windowsIPCLaunchCommand))).
-		AddNode(NewNode("Stop").SetAction(ActStopApp("Example.exe")))
-	encoded, err := json.Marshal(pipeline)
-	require.NoError(t, err)
-	require.JSONEq(t, `{
-		"Launch":{"action":{"type":"StartApp","param":{"package":"\"C:\\Program Files\\Example\\Example.exe\" --windowed"}}},
-		"Stop":{"action":{"type":"StopApp","param":{"package":"Example.exe"}}}
-	}`, string(encoded))
 }

@@ -93,8 +93,8 @@ func (e Event) Cancelled() string { return string(e) + ".Cancelled" }
 //   - EventNodeWaitFreezes: see its own comment below.
 //
 // Context and task families can also report Cancelled. TaskerTaskDetail.Status
-// carries the authoritative terminal status, including cancellation with a
-// legacy Succeeded or Failed name. Controller actions report Starting and
+// carries the authoritative terminal status, including cancellation delivered
+// under a Succeeded or Failed name. Controller actions report Starting and
 // Succeeded only for focused actions and report Failed for all failures.
 // Plugin-only lifecycle notifications are delivered by the native plugin ABI.
 // Events with an unknown family name
@@ -157,8 +157,8 @@ type ControllerActionDetail struct {
 
 // TaskerTaskDetail contains information about tasker task events
 type TaskerTaskDetail struct {
-	// Status is authoritative on terminal notifications. Framework 6 can deliver
-	// StatusCancelled with a legacy Succeeded or Failed event name.
+	// Status is authoritative on terminal notifications. The native runtime can
+	// deliver StatusCancelled under a Succeeded or Failed event name.
 	Status Status `json:"status,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	TaskID uint64 `json:"task_id"`

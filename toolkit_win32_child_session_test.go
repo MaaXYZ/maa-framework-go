@@ -44,23 +44,24 @@ func TestStartWin32ChildSessionProvider_OwnedLifecycle(t *testing.T) {
 }
 
 func TestStartWin32ChildSessionProvider_InvalidDescriptor(t *testing.T) {
-	for _, descriptor := range []string{"", "descriptor\x00suffix"} {
-		const handle = uintptr(0x123456)
-		replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionStartProvider, func(out uintptr) uintptr {
-			require.True(t, buffer.NewStringBufferByHandle(out).SetWithSize(descriptor, uint64(len(descriptor))))
-			return handle
-		})
-		destroyed := 0
-		replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionDestroy, func(got uintptr) {
-			require.Equal(t, handle, got)
-			destroyed++
-		})
-		before := liveNativeObjects.Load()
-		session, got, err := StartWin32ChildSessionProvider()
-		require.Error(t, err)
-		require.Nil(t, session)
-		require.Empty(t, got)
-		require.Equal(t, 1, destroyed)
-		require.Equal(t, before, liveNativeObjects.Load())
-	}
+	// A non-null handle from the native side guarantees a nonempty descriptor,
+	// so the only reachable read-back failure is an embedded NUL.
+	const descriptor = "descriptor\x00suffix"
+	const handle = uintptr(0x123456)
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionStartProvider, func(out uintptr) uintptr {
+		require.True(t, buffer.NewStringBufferByHandle(out).SetWithSize(descriptor, uint64(len(descriptor))))
+		return handle
+	})
+	destroyed := 0
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionDestroy, func(got uintptr) {
+		require.Equal(t, handle, got)
+		destroyed++
+	})
+	before := liveNativeObjects.Load()
+	session, got, err := StartWin32ChildSessionProvider()
+	require.Error(t, err)
+	require.Nil(t, session)
+	require.Empty(t, got)
+	require.Equal(t, 1, destroyed)
+	require.Equal(t, before, liveNativeObjects.Load())
 }

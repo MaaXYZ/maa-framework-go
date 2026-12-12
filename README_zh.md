@@ -40,6 +40,7 @@
 ## 特性
 
 - **跨平台控制器** - ADB、HarmonyOS（HDC）、iOS、Win32、Linux、macOS、PlayCover、Android Native 与 IPC
+- **macOS 后台手势** - `macos.InputGesture` 可驱动未经 PlayCover 运行的原生 iOS 应用；仅支持触点 0，需要辅助功能权限，不支持滚动或仅悬停的移动
 - **录制与回放** - 将控制器操作记录为 JSONL，并用于调试与回归测试
 - **虚拟手柄控制器**（仅 Windows）- 通过 ViGEm 实现手柄自动化
 - **Toolkit 工具能力** - 发现 ADB、iOS 设备和桌面窗口，管理 macOS 自动化权限
@@ -53,10 +54,6 @@
 
 - **Go 1.25 及以上**
 - **MaaFramework** - 本绑定跟踪最新的 MaaFramework 版本（包括预发布版），不保证兼容更早的版本。头部徽章记录的是本绑定发布前通过单元测试的 MaaFramework 版本，是验证基线，不是版本要求。
-
-开发分支需要完整的 MaaFramework SDK，最低为 `v6.1.0-beta.1`，包括 `MaaControlUnit` 和使用的后端。所有平台的 `Init` 均要求新的 HarmonyOS、IPC 和 Windows 子会话符号。AgentClient 和 AgentServer 需一并升级到协议 v9。外部停止后，可通过 `job.Cancelled()` 判断运行中和排队的任务是否已取消。任务终态回调仍可能使用旧事件名，请读取 `TaskerTaskDetail.Status` 获取实际状态。
-
-对于直接在 macOS 上运行、不经过 PlayCover 的原生 iOS 应用，可在 MaaFramework `v6.1.0-beta.2` 或更新版本上将 `macos.InputGesture` 传给 `NewMacOSController`。此实验模式支持后台手势，仅接受触点 0，需要辅助功能权限，不支持滚动或仅悬停的移动。参见[原生手势模式说明](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-beta.2/docs/zh_cn/2.4-控制方式说明.md#macos-input)。
 
 ## 安装
 

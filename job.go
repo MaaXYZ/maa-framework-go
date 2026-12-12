@@ -175,6 +175,10 @@ func newTaskJob(
 	}
 }
 
+// ID returns the native task ID, or zero if submission failed. Pass this ID to
+// Tasker.GetTaskDetail or TaskJob.GetDetail to query the task afterwards.
+func (j *TaskJob) ID() int64 { return j.job.id }
+
 // Status returns the current status of the task job.
 // If the task job has an error, it returns StatusFailure.
 func (j *TaskJob) Status() Status {
