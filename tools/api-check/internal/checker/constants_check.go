@@ -147,6 +147,8 @@ type constantFamilySpec struct {
 // unknown additions or removals stay visible.
 var constantFamilySpecs = []constantFamilySpec{
 	{name: "gamepad.type", goFile: "controller.go", goPrefix: "GamepadType", cPrefix: "MaaGamepadType_", kind: numericUnsigned, bits: 64, publicAliases: true},
+	{name: "harmonyos.screencap", goFile: "controller/harmonyos/harmonyos.go", goPrefix: "Screencap", cPrefix: "MaaHarmonyOSScreencapMethod_", kind: numericUnsigned, bits: 64},
+	{name: "harmonyos.input", goFile: "controller/harmonyos/harmonyos.go", goPrefix: "Input", cPrefix: "MaaHarmonyOSInputMethod_", kind: numericUnsigned, bits: 64},
 	{name: "linux.screencap", goFile: "controller/linux/linux.go", goPrefix: "Screencap", cPrefix: "MaaLinuxScreencapMethod_", kind: numericUnsigned, bits: 64},
 	{name: "linux.input", goFile: "controller/linux/linux.go", goPrefix: "Input", cPrefix: "MaaLinuxInputMethod_", kind: numericUnsigned, bits: 64},
 	{name: "macos.permission", goFile: "toolkit.go", goPrefix: "MacOSPermission", cPrefix: "MaaMacOSPermission", kind: numericSigned, bits: 32, publicAliases: true},

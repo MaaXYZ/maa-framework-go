@@ -54,6 +54,50 @@ type constantFamilyFixture struct {
 }
 
 var constantFamilyFixtures = map[string]constantFamilyFixture{
+	"harmonyos.screencap": {
+		cHeader: maaDefHeaderRel,
+		cSource: `#define MaaHarmonyOSScreencapMethod_None 0ULL
+#define MaaHarmonyOSScreencapMethod_SnapshotDisplayAndRecv 1ULL
+#define MaaHarmonyOSScreencapMethod_ScreenCap (1ULL << 1)
+#define MaaHarmonyOSScreencapMethod_All (MaaHarmonyOSScreencapMethod_SnapshotDisplayAndRecv | MaaHarmonyOSScreencapMethod_ScreenCap)
+#define MaaHarmonyOSScreencapMethod_Default MaaHarmonyOSScreencapMethod_All
+`,
+		goSource: `type ScreencapMethod uint64
+
+const (
+	ScreencapNone ScreencapMethod = 0
+	ScreencapSnapshotDisplayAndRecv ScreencapMethod = 1
+	ScreencapScreenCap ScreencapMethod = 1 << 1
+	ScreencapAll = ScreencapSnapshotDisplayAndRecv | ScreencapScreenCap
+	ScreencapDefault = ScreencapAll
+)
+`,
+		goRemove: "ScreencapDefault", cRemove: "#define MaaHarmonyOSScreencapMethod_Default",
+		cMismatchFrom:       "#define MaaHarmonyOSScreencapMethod_ScreenCap (1ULL << 1)",
+		cMismatchTo:         "#define MaaHarmonyOSScreencapMethod_ScreenCap (1ULL << 2)",
+		cMissingInGoLogical: "Default", goMissingInCLogical: "Default", mismatchName: "ScreenCap",
+	},
+	"harmonyos.input": {
+		cHeader: maaDefHeaderRel,
+		cSource: `#define MaaHarmonyOSInputMethod_None 0ULL
+#define MaaHarmonyOSInputMethod_HdcShell 1ULL
+#define MaaHarmonyOSInputMethod_All MaaHarmonyOSInputMethod_HdcShell
+#define MaaHarmonyOSInputMethod_Default MaaHarmonyOSInputMethod_HdcShell
+`,
+		goSource: `type InputMethod uint64
+
+const (
+	InputNone InputMethod = 0
+	InputHdcShell InputMethod = 1
+	InputAll = InputHdcShell
+	InputDefault = InputAll
+)
+`,
+		goRemove: "InputDefault", cRemove: "#define MaaHarmonyOSInputMethod_Default",
+		cMismatchFrom:       "#define MaaHarmonyOSInputMethod_HdcShell 1ULL",
+		cMismatchTo:         "#define MaaHarmonyOSInputMethod_HdcShell 2ULL",
+		cMissingInGoLogical: "Default", goMissingInCLogical: "Default", mismatchName: "HdcShell",
+	},
 	"linux.input": {
 		cHeader:  maaDefHeaderRel,
 		cSource:  "#define MaaLinuxInputMethod_None 0ULL\n#define MaaLinuxInputMethod_Libei 4ULL\n",

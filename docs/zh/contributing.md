@@ -57,6 +57,8 @@ go -C tools/api-check run . --config config.ci.yaml
 
 [测试工作流](../../.github/workflows/test.yml) 使用稳定版 Go 工具链和已发布的 MaaFramework release，包括预发布版本。根模块测试在 Windows、Linux amd64 和 macOS arm64 上以 `CGO_ENABLED=0` 运行；本地复现 CI 时请设置相同环境变量。
 
+无设备时可运行可选的 HDC 往返测试：使用 `BUILD_HARMONYOS_TEST=ON` 构建 MaaFramework，并将 `MAA_TEST_FAKE_HDC` 指向生成的 `MaaHarmonyOSFakeHdc` 可执行文件。在库搜索路径上放置对应 SDK 后，运行 `go test -run '^TestNewHarmonyOSController_FakeHDC$' .`。
+
 [API 检查器](../../tools/api-check/README.md) 读取 Go 源码、原生头文件和流水线 schema，无需加载动态库。它检查 API 一致性以及流水线类型和字段名覆盖；默认值、继承、单位和运行时行为需要单独测试。
 
 ## 代码与文档

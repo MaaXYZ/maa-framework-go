@@ -57,6 +57,8 @@ go -C tools/api-check run . --config config.ci.yaml
 
 The [test workflow](.github/workflows/test.yml) uses the stable Go toolchain and a published MaaFramework release, including prereleases. It runs root-module tests with `CGO_ENABLED=0` on Windows and Linux amd64 and macOS arm64; set the same environment variable when reproducing CI locally.
 
+To run the optional HDC round trip without a device, build MaaFramework with `BUILD_HARMONYOS_TEST=ON` and point `MAA_TEST_FAKE_HDC` to the resulting `MaaHarmonyOSFakeHdc` executable. With the matching SDK on the library search path, run `go test -run '^TestNewHarmonyOSController_FakeHDC$' .`.
+
 The [API checker](tools/api-check/README.md) reads Go source, native headers, and the pipeline schema without loading shared libraries. It checks API consistency and pipeline type and field-name coverage; defaults, inheritance, units, and runtime behavior need separate tests.
 
 ## Code and documentation

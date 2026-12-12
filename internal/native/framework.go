@@ -293,6 +293,8 @@ var (
 	MaaAdbControllerCreate               func(adbPath, address string, screencapMethods uint64, inputMethods uint64, config, agentPath string) uintptr
 	MaaPlayCoverControllerCreate         func(address, uuid string) uintptr
 	MaaIOSControllerCreate               func(udid string, screencapMethods uint64, connectionMethod int32, configJson string) uintptr
+	MaaHarmonyOSControllerCreate         func(hdcPath, serial string, screencap, input uint64, config, agentPath string) uintptr
+	MaaIpcControllerCreate               func(connection string) uintptr
 	MaaWin32ControllerCreate             func(hWnd unsafe.Pointer, screencapMethods uint64, mouseMethod, keyboardMethod uint64) uintptr
 	MaaLinuxControllerCreate             func(configJson string) uintptr
 	MaaCustomControllerCreate            func(controller unsafe.Pointer, controllerArg uintptr) uintptr
@@ -560,6 +562,8 @@ var frameworkEntries = []Entry{
 	{&MaaAdbControllerCreate, "MaaAdbControllerCreate"},
 	{&MaaPlayCoverControllerCreate, "MaaPlayCoverControllerCreate"},
 	{&MaaIOSControllerCreate, "MaaIOSControllerCreate"},
+	{&MaaHarmonyOSControllerCreate, "MaaHarmonyOSControllerCreate"},
+	{&MaaIpcControllerCreate, "MaaIpcControllerCreate"},
 	{&MaaWin32ControllerCreate, "MaaWin32ControllerCreate"},
 	{&MaaLinuxControllerCreate, "MaaLinuxControllerCreate"},
 	{&MaaCustomControllerCreate, "MaaCustomControllerCreate"},

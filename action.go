@@ -966,13 +966,14 @@ func ActBindTarget(p BindTargetParam) *Action {
 
 // StartAppParam defines parameters for start app action.
 type StartAppParam struct {
-	// Package specifies the package name or activity to start. Required.
+	// Package specifies what to launch in the controller's target environment.
+	// For the bundled Windows IPC Provider, use a Windows command line.
 	Package string `json:"package,omitempty"`
 }
 
 func (n StartAppParam) isActionParam() {}
 
-// ActStartApp creates a StartApp action with the given package name or activity.
+// ActStartApp creates a StartApp action with the given controller-specific target.
 func ActStartApp(pkg string) *Action {
 	return &Action{
 		Type:  ActionTypeStartApp,
@@ -982,13 +983,14 @@ func ActStartApp(pkg string) *Action {
 
 // StopAppParam defines parameters for stop app action.
 type StopAppParam struct {
-	// Package specifies the package name to stop. Required.
+	// Package specifies what to stop in the controller's target environment.
+	// For the bundled Windows IPC Provider, use the executable name, not a path.
 	Package string `json:"package,omitempty"`
 }
 
 func (n StopAppParam) isActionParam() {}
 
-// ActStopApp creates a StopApp action with the given package name.
+// ActStopApp creates a StopApp action with the given controller-specific target.
 func ActStopApp(pkg string) *Action {
 	return &Action{
 		Type:  ActionTypeStopApp,
