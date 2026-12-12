@@ -22,9 +22,7 @@
   English | <a href="README_zh.md">简体中文</a>
 </p>
 
-Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-platform automation testing framework based on image recognition.
-
-> **No Cgo Required!** Pure Go implementation using [purego](https://github.com/ebitengine/purego). Android builds are the exception; see the [Android build guide](docs/en/guides/android.md).
+Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-platform automation testing framework based on image recognition. The binding is implemented in pure Go using [purego](https://github.com/ebitengine/purego), so no Cgo is required on desktop platforms; Android builds are the exception — see the [Android build guide](docs/en/guides/android.md).
 
 ## Requirements
 

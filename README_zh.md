@@ -22,9 +22,7 @@
   <a href="README.md">English</a> | 简体中文
 </p>
 
-[MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的 Go 语言绑定。MaaFramework 是一个基于图像识别的跨平台自动化测试框架。
-
-> **无需 Cgo！** 基于 [purego](https://github.com/ebitengine/purego) 的纯 Go 实现。Android 构建是例外，详见 [Android 构建指南](docs/zh/guides/android.md)。
+[MaaFramework](https://github.com/MaaXYZ/MaaFramework) 的 Go 语言绑定。MaaFramework 是一个基于图像识别的跨平台自动化测试框架。本绑定基于 [purego](https://github.com/ebitengine/purego) 实现，桌面平台无需 Cgo；Android 构建是例外，详见 [Android 构建指南](docs/zh/guides/android.md)。
 
 ## 要求
 
