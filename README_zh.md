@@ -7,23 +7,12 @@
 
 <div align="center">
   <div>
-    <a href="https://github.com/MaaXYZ/maa-framework-go/blob/main/LICENSE.md">
-      <img alt="license" src="https://img.shields.io/github/license/MaaXYZ/maa-framework-go">
-    </a>
-    <a href="https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4">
-      <img alt="go reference" src="https://pkg.go.dev/badge/github.com/MaaXYZ/maa-framework-go/v4.svg">
-    </a>
-    <a href="https://goreportcard.com/report/github.com/MaaXYZ/maa-framework-go/v4">
-      <img alt="go report" src="https://goreportcard.com/badge/github.com/MaaXYZ/maa-framework-go/v4">
-    </a>
+    <a href="https://github.com/MaaXYZ/maa-framework-go/blob/main/LICENSE.md"><img alt="license" src="https://img.shields.io/github/license/MaaXYZ/maa-framework-go"></a>
+    <a href="https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4"><img alt="go reference" src="https://pkg.go.dev/badge/github.com/MaaXYZ/maa-framework-go/v4.svg"></a>
   </div>
   <div>
-    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v5.14.3">
-      <img alt="maa framework" src="https://img.shields.io/badge/MaaFramework-v5.14.3-blue">
-    </a>
-    <a href="https://deepwiki.com/MaaXYZ/maa-framework-go">
-      <img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki">
-    </a>
+    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-beta.2"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
+    <a href="https://deepwiki.com/MaaXYZ/maa-framework-go"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   </div>
 </div>
 
