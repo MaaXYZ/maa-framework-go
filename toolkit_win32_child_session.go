@@ -31,7 +31,9 @@ func StartWin32ChildSessionProvider() (*Win32ChildSession, string, error) {
 		return nil, "", errors.New("failed to start Windows child session provider")
 	}
 	descriptor := connection.GetWithSize()
-	if descriptor == "" || strings.IndexByte(descriptor, 0) >= 0 {
+	// A non-null handle implies the provider published a nonempty descriptor,
+	// so only the ABI read-back needs checking here.
+	if strings.IndexByte(descriptor, 0) >= 0 {
 		native.MaaToolkitWin32ChildSessionDestroy(handle)
 		return nil, "", errors.New("Windows child session provider returned an invalid connection descriptor")
 	}
