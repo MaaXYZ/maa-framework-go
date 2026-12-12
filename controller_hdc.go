@@ -27,9 +27,9 @@ func WithHarmonyOSInputMethod(method harmonyos.InputMethod) HarmonyOSControllerO
 }
 
 // NewHarmonyOSControllerWithOptions creates an unconnected HDC controller
-// with the default screenshot and input methods unless overridden. An empty
-// serial requires exactly one attached device. Options are applied in order
-// and nil options are ignored. Call PostConnect before use.
+// with the default screenshot and input methods unless overridden. Options
+// are applied in order and nil options are ignored. Construction, serial, and
+// connection behavior follow [NewHarmonyOSController].
 func NewHarmonyOSControllerWithOptions(hdcPath, serial string, opts ...HarmonyOSControllerOption) (*Controller, error) {
 	cfg := harmonyosControllerConfig{
 		screencap: harmonyos.ScreencapDefault,
