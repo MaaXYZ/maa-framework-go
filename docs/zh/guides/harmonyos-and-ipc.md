@@ -2,7 +2,7 @@
 
 [English](../../en/guides/harmonyos-and-ipc.md) | 简体中文
 
-请使用 MaaFramework `v6.1.0-beta.1` 或更新的兼容 SDK，原生库和后端库应来自同一套 SDK。即使当前平台或构建不支持某个后端，`maa.Init` 仍要求新入口的符号存在。缺少符号时会返回 `SymbolLookupError`。
+原生库和后端库应来自同一套 SDK。即使当前平台或构建不支持某个后端，`maa.Init` 仍要求 HarmonyOS 与 IPC 入口的符号存在。缺少符号时会返回 `SymbolLookupError`。
 
 ## 连接 HarmonyOS 设备
 

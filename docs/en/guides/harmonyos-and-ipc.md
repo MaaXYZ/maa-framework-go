@@ -2,7 +2,7 @@
 
 English | [简体中文](../../zh/guides/harmonyos-and-ipc.md)
 
-Use an SDK from MaaFramework `v6.1.0-beta.1` or a newer compatible release. Keep the native libraries and backend libraries from the same SDK. The new entry points must resolve during `maa.Init` even when the selected platform or build does not support one of the backends. A missing symbol produces `SymbolLookupError`.
+Keep the native libraries and backend libraries from the same SDK. The HarmonyOS and IPC entry points must resolve during `maa.Init` even when the selected platform or build does not provide one of the backends; an SDK that lacks them fails with `SymbolLookupError`.
 
 ## HarmonyOS devices
 
