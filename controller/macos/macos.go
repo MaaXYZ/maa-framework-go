@@ -34,7 +34,8 @@ const (
 	InputPostToPid InputMethod = 1 << 1
 	// InputGesture selects experimental background gestures for native iOS
 	// apps running on macOS without PlayCover. Requires Accessibility
-	// permission and MaaFramework v6.1.0-beta.2 or later. Only contact 0
-	// is supported. Scroll and hover-only movement are not supported.
+	// permission. Only contact 0 is supported. Scroll and hover-only movement
+	// are not supported. A native build without Gesture support accepts the
+	// value but logs an unknown input method and leaves input unavailable.
 	InputGesture InputMethod = 1 << 2
 )
