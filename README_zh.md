@@ -37,19 +37,6 @@
 
 > **无需 Cgo！** 基于 [purego](https://github.com/ebitengine/purego) 的纯 Go 实现。Android 构建是例外，详见 [Android 构建指南](docs/zh/guides/android.md)。
 
-## 特性
-
-- **跨平台控制器** - ADB、HarmonyOS（HDC）、iOS、Win32、Linux、macOS、PlayCover、Android Native 与 IPC
-- **macOS 后台手势** - `macos.InputGesture` 可驱动未经 PlayCover 运行的原生 iOS 应用；仅支持触点 0，需要辅助功能权限，不支持滚动或仅悬停的移动
-- **录制与回放** - 将控制器操作记录为 JSONL，并用于调试与回归测试
-- **虚拟手柄控制器**（仅 Windows）- 通过 ViGEm 实现手柄自动化
-- **Toolkit 工具能力** - 发现 ADB、iOS 设备和桌面窗口，管理 macOS 自动化权限
-- **图像识别** - 模板匹配、OCR、特征检测
-- **自定义扩展** - 以纯 Go 编写自定义识别、动作和控制器
-- **Agent 支持** - 从外部进程执行自定义识别与动作逻辑
-- **异步任务与事件** - 轮询 Job 状态与任务详情，或订阅 Resource、Controller、Tasker 事件
-- **Pipeline v2 模型 API** - 类型化构造器生成嵌套 v2 JSON
-
 ## 要求
 
 - **Go 1.25 及以上**

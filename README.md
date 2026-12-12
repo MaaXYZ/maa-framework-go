@@ -37,19 +37,6 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 
 > **No Cgo Required!** Pure Go implementation using [purego](https://github.com/ebitengine/purego). Android builds are the exception; see the [Android build guide](docs/en/guides/android.md).
 
-## Features
-
-- **Cross-platform Controllers** - ADB, HarmonyOS (HDC), iOS, Win32, Linux, macOS, PlayCover, Android Native, and IPC
-- **macOS Background Gestures** - `macos.InputGesture` drives native iOS apps without PlayCover; contact 0 only, requires Accessibility permission, no scrolling or hover-only movement
-- **Recording and Replay** - Capture controller operations to JSONL, then replay them for debugging and regression testing
-- **Virtual Gamepad Controller** (Windows only) - Gamepad automation via ViGEm
-- **Toolkit Utilities** - Find ADB and iOS devices and desktop windows; manage macOS automation permissions
-- **Image Recognition** - Template matching, OCR, and feature detection
-- **Custom Extensions** - Custom recognitions, actions, and controllers in pure Go
-- **Agent Support** - Run custom recognition and action logic from an external process
-- **Async Jobs and Events** - Poll job status and task details, or subscribe to resource, controller, and tasker events
-- **Pipeline v2 model APIs** - Typed builders emit nested v2 JSON
-
 ## Requirements
 
 - **Go 1.25 or later**
