@@ -12,23 +12,20 @@ import (
 )
 
 func TestNewHarmonyOSController_Validation(t *testing.T) {
+	// Only the arguments this wrapper validates are covered here; a null
+	// native handle is exercised by TestNewControllers_NativeCreateFailure.
 	for _, tc := range []struct {
 		name                     string
 		path, serial, cfg, agent string
-		capture                  harmonyos.ScreencapMethod
-		input                    harmonyos.InputMethod
 	}{
 		{name: "empty path"},
 		{name: "path with NUL", path: "hdc\x00x"},
 		{name: "serial with NUL", path: "hdc", serial: "device\x00x"},
 		{name: "config with NUL", path: "hdc", cfg: "{}\x00x"},
 		{name: "agent with NUL", path: "hdc", agent: "agent\x00x"},
-		{name: "non-object JSON config", path: "hdc", cfg: "[]"},
-		{name: "unknown screencap bit", path: "hdc", capture: 1 << 63},
-		{name: "unknown input bit", path: "hdc", input: 1 << 63},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctrl, err := NewHarmonyOSController(tc.path, tc.serial, tc.capture, tc.input, tc.cfg, tc.agent)
+			ctrl, err := NewHarmonyOSController(tc.path, tc.serial, harmonyos.ScreencapDefault, harmonyos.InputDefault, tc.cfg, tc.agent)
 			require.Error(t, err)
 			require.Nil(t, ctrl)
 		})
