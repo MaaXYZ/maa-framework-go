@@ -11,6 +11,151 @@ import (
 	"strings"
 )
 
+// eventDetailIDTypes maps event detail JSON keys to the native id typedef that
+// produces them. Each typedef is resolved through the headers, so the check
+// compares the Go field against the actual native width instead of assuming
+// int64. Add a key here when a detail payload gains an id field; an unmapped
+// integer field with an ID-shaped name is reported rather than skipped.
+var eventDetailIDTypes = map[string]string{
+	"res_id":         "MaaResId",
+	"ctrl_id":        "MaaCtrlId",
+	"id":             "MaaId",
+	"context_id":     "MaaId",
+	"list_id":        "MaaId",
+	"task_id":        "MaaTaskId",
+	"parent_task_id": "MaaTaskId",
+	"node_id":        "MaaNodeId",
+	"from_node_id":   "MaaNodeId",
+	"to_node_id":     "MaaNodeId",
+	"reco_id":        "MaaRecoId",
+	"action_id":      "MaaActId",
+	"wf_id":          "MaaWfId",
+	// reco_ids is the only ID list in the detail payloads.
+	"reco_ids": "MaaRecoId",
+}
+
+// checkEventDetailIDTypes verifies that every ID field on an event detail
+// struct decodes with the Go type matching its native typedef. Native ids are
+// MaaId, an int64_t alias, so a uint64 field cannot round-trip the value that
+// the tasker query APIs accept.
+func checkEventDetailIDTypes(repoRoot, headerDir string) ([]issue, error) {
+	aliases, err := parseCTypedefAliases(headerDir)
+	if err != nil {
+		return nil, err
+	}
+	want := make(map[string]string, len(eventDetailIDTypes))
+	for key, typedef := range eventDetailIDTypes {
+		got := normalizeCTypeCanonical(typedef, aliases)
+		if strings.HasPrefix(got, "named:") || strings.HasPrefix(got, "<unsupported") {
+			want[key] = ""
+			continue
+		}
+		want[key] = got
+	}
+
+	source := filepath.Join(repoRoot, "event.go")
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, source, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	typeDefs := collectGoTypeDefs(f)
+
+	var issues []issue
+	for _, decl := range f.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			spec, ok := spec.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			// Only exported detail types are decoded from native payloads.
+			if !spec.Name.IsExported() {
+				continue
+			}
+			structType, ok := spec.Type.(*ast.StructType)
+			if !ok {
+				continue
+			}
+			for _, field := range structType.Fields.List {
+				// Embedded fields are checked where they are declared.
+				for _, fieldName := range field.Names {
+					if !fieldName.IsExported() {
+						continue
+					}
+					got, isSlice, isInteger := goEventIDFieldType(field.Type, typeDefs)
+					key := pipelineFieldJSONName(field)
+					typedef, mapped := eventDetailIDTypes[key]
+					if !mapped {
+						// Only an unmapped integer field with an id-shaped name
+						// is a likely missing mapping; other fields, such as a
+						// UUID string, are not ids.
+						name := fieldName.Name
+						if isInteger && (name == "ID" || strings.HasSuffix(name, "ID") || strings.HasSuffix(name, "IDs")) {
+							issues = append(issues, issue{section: sectionEvents, message: fmt.Sprintf(
+								"event detail ID field %s.%s has unrecognized JSON key %q",
+								spec.Name.Name, name, key)})
+						}
+						continue
+					}
+					if want[key] == "" {
+						issues = append(issues, issue{section: sectionEvents, message: fmt.Sprintf(
+							"event detail ID field %s.%s cannot resolve native %s",
+							spec.Name.Name, fieldName.Name, typedef)})
+						continue
+					}
+					name := fieldName.Name
+					wantKey := want[key]
+					if key == "reco_ids" {
+						if !isSlice {
+							issues = append(issues, issue{section: sectionEvents, message: fmt.Sprintf(
+								"event detail ID field %s.%s decodes %s as a scalar, want []%s",
+								spec.Name.Name, name, key, wantKey)})
+							continue
+						}
+					} else if isSlice {
+						issues = append(issues, issue{section: sectionEvents, message: fmt.Sprintf(
+							"event detail ID field %s.%s decodes %s as a slice, want a scalar %s",
+							spec.Name.Name, name, key, wantKey)})
+						continue
+					}
+					if got != wantKey {
+						pos := fset.Position(fieldName.Pos())
+						rel, err := filepath.Rel(repoRoot, pos.Filename)
+						if err != nil {
+							rel = pos.Filename
+						}
+						issues = append(issues, issue{section: sectionEvents, message: fmt.Sprintf(
+							"event detail ID type mismatch: %s.%s at %s:%d go=%s native=%s(%s)",
+							spec.Name.Name, name, filepath.ToSlash(rel), pos.Line, got, typedef, wantKey)})
+					}
+				}
+			}
+		}
+	}
+	return issues, nil
+}
+
+// goEventIDFieldType normalizes an integer ID field type and reports whether
+// it is a slice, whose element type is what decodes each JSON value. The
+// boolean is false for non-integer fields, which are not ids.
+func goEventIDFieldType(expr ast.Expr, typeDefs map[string]ast.Expr) (string, bool, bool) {
+	isSlice := false
+	if array, ok := expr.(*ast.ArrayType); ok {
+		expr = array.Elt
+		isSlice = true
+	}
+	got := normalizeGoTypeExprCanonical(expr, typeDefs, map[string]struct{}{})
+	switch got {
+	case "int32", "int64", "uint8", "uint16", "uint32", "uint64":
+		return got, isSlice, true
+	}
+	return got, isSlice, false
+}
+
 func checkEventCoverage(repoRoot, headerDir string) ([]issue, error) {
 	path := filepath.Join(headerDir, "MaaFramework", "MaaMsg.h")
 	data, err := os.ReadFile(path)

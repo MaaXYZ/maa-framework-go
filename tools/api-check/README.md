@@ -51,6 +51,8 @@ It checks both symbol coverage and function signatures.
 - Event coverage:
   - compare every Starting/Succeeded/Failed message in both directions
   - require a nonempty dispatch case on the parsed incoming event in `handleRaw`
+  - compare ID fields of the event detail structs in `event.go` against the native id typedef that produces their JSON key, resolving typedefs through the headers (`MaaTaskId` -> `MaaId` -> `int64_t`)
+  - report an unmapped ID key, `reco_ids` decoded as a scalar, and any other ID key decoded as a slice
 - Pipeline v2 coverage, when `pipeline_schema` is configured:
   - compare `ActionEnum` and `RecognitionEnum` independently with Go type constants
   - require a typed parameter decoder case for each known type, selected by the decoded Type and flowing into the receiver's Param

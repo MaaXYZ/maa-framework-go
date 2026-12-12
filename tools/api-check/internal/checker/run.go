@@ -180,6 +180,12 @@ func run(args []string, stdout io.Writer, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "failed to check event coverage: %v\n", err)
 		return 2
 	}
+	eventIDIssues, err := checkEventDetailIDTypes(repoRoot, resolvedHeaderDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "failed to check event detail ID types: %v\n", err)
+		return 2
+	}
+	eventIssues = append(eventIssues, eventIDIssues...)
 	issues := make([]issue, 0, len(nativeIssues)+len(controllerIssues)+len(methodIssues)+len(callbackIssues)+len(constantIssues)+len(eventIssues))
 	issues = append(issues, nativeIssues...)
 	issues = append(issues, controllerIssues...)
