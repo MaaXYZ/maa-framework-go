@@ -157,12 +157,13 @@ func TestController_SetMouseLockFollow_NonWin32Fails(t *testing.T) {
 }
 
 func TestNewMacOSController_GestureMethod(t *testing.T) {
+	// The public constant must reach the native create call; the ABI value
+	// itself is pinned by the macos.input constant family in api-check.
 	var called bool
 	replaceNativeForTest(t, &native.MaaMacOSControllerCreate, func(windowID uint32, screencap native.MaaMacOSScreencapMethod, input native.MaaMacOSInputMethod) uintptr {
 		called = true
 		require.Equal(t, uint32(42), windowID)
 		require.Equal(t, native.MaaMacOSScreencapMethod_ScreenCaptureKit, screencap)
-		require.Equal(t, native.MaaMacOSInputMethod(4), input)
 		require.Equal(t, native.MaaMacOSInputMethod_Gesture, input)
 		return 0
 	})
