@@ -41,17 +41,6 @@ go get github.com/MaaXYZ/maa-framework-go/v4
 
 根据你的平台下载 [MaaFramework Release](https://github.com/MaaXYZ/MaaFramework/releases) 并解压。
 
-| 平台 | 架构 | 下载 |
-|------|------|------|
-| Windows  | amd64       | `MAA-win-x86_64-*.zip` |
-| Windows  | arm64       | `MAA-win-aarch64-*.zip` |
-| Linux    | amd64       | `MAA-linux-x86_64-*.zip` |
-| Linux    | arm64       | `MAA-linux-aarch64-*.zip` |
-| macOS    | amd64       | `MAA-macos-x86_64-*.zip` |
-| macOS    | arm64       | `MAA-macos-aarch64-*.zip` |
-| Android  | amd64       | `MAA-android-x86_64-*.zip` |
-| Android  | arm64       | `MAA-android-aarch64-*.zip` |
-
 ### 3. 加载运行时库
 
 使用 maa-framework-go 构建的程序需要 MaaFramework 动态库才能运行。这里列出两种常用的加载方式；环境变量、系统库目录等其他方式及库文件清单见[运行时库加载指南](docs/zh/guides/library-loading.md)。

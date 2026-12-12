@@ -41,17 +41,6 @@ go get github.com/MaaXYZ/maa-framework-go/v4
 
 Download the [MaaFramework Release](https://github.com/MaaXYZ/MaaFramework/releases) for your platform and extract it.
 
-| Platform | Architecture | Download                    |
-| -------- | ------------ | --------------------------- |
-| Windows  | amd64        | `MAA-win-x86_64-*.zip`      |
-| Windows  | arm64        | `MAA-win-aarch64-*.zip`     |
-| Linux    | amd64        | `MAA-linux-x86_64-*.zip`    |
-| Linux    | arm64        | `MAA-linux-aarch64-*.zip`   |
-| macOS    | amd64        | `MAA-macos-x86_64-*.zip`    |
-| macOS    | arm64        | `MAA-macos-aarch64-*.zip`   |
-| Android  | amd64        | `MAA-android-x86_64-*.zip`  |
-| Android  | arm64        | `MAA-android-aarch64-*.zip` |
-
 ### 3. Load Runtime Libraries
 
 Programs built with maa-framework-go require MaaFramework dynamic libraries at runtime. Two common loading methods are shown below; see the [runtime library loading guide](docs/en/guides/library-loading.md) for additional methods using environment variables or system library directories, and for the library file list.
