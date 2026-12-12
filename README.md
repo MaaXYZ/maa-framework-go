@@ -121,16 +121,16 @@ For more examples, see the [examples](examples) directory:
 
 ## Documentation
 
+- [Frequently asked questions](docs/en/guides/faq.md)
 - [Runtime library loading](docs/en/guides/library-loading.md)
 - [Android build guide](docs/en/guides/android.md)
 - [iOS device discovery and control](docs/en/guides/ios.md)
 - [HarmonyOS HDC and IPC controllers](docs/en/guides/harmonyos-and-ipc.md)
-- [Frequently asked questions](docs/en/guides/faq.md)
-- Migration guides: [v3 to v4](docs/en/migration/from-v3.md), [beta.18 to beta.19](docs/en/migration/from-v4.0.0-beta.18.md), [beta.19 to v4](docs/en/migration/from-v4.0.0-beta.19.md).
 - [MaaFramework Quick Start](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/1.1-QuickStarted.md)
 - [Pipeline Protocol](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/3.1-PipelineProtocol.md)
 - [Integration Guide](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/2.1-Integration.md)
 - [Go Package Documentation](https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4)
+- [Migration guides](docs/en/migration/README.md)
 
 ## Contributing
 
