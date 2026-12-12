@@ -4,7 +4,7 @@
 
 本文覆盖 `v4.0.0-beta.19` → `v4.0.0` 的净变化。
 
-v3 用户请使用 [v3 → v4 指南](from-v3.md)，beta.18 用户先按 [beta.19 指南](from-v4.0.0-beta.18.md) 处理所有权变化。完整条目见 [CHANGELOG](../../../CHANGELOG.md)。
+v3 用户请使用 [v3 → v4 指南](from-v3.md)，beta.18 用户先按 [beta.19 指南](from-v4.0.0-beta.18.md) 处理所有权变化。
 
 v4.0.0 将最低 Go 版本由 1.24 提升到 1.25。先更新本地与 CI 工具链，再更新 Go 依赖：
 

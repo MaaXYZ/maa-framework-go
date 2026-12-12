@@ -4,7 +4,7 @@ English | [简体中文](../../zh/migration/from-v4.0.0-beta.19.md)
 
 This guide covers the net changes from `v4.0.0-beta.19` to `v4.0.0`.
 
-If you use v3, follow the [v3 → v4 guide](from-v3.md). If you use beta.18, first follow the [beta.19 guide](from-v4.0.0-beta.18.md) for ownership changes. See the [CHANGELOG](../../../CHANGELOG.md) for the complete list.
+If you use v3, follow the [v3 → v4 guide](from-v3.md). If you use beta.18, first follow the [beta.19 guide](from-v4.0.0-beta.18.md) for ownership changes.
 
 v4.0.0 raises the minimum Go version from 1.24 to 1.25. Update your local and CI toolchains, then update the Go dependency:
 

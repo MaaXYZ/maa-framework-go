@@ -152,7 +152,6 @@ go get github.com/MaaXYZ/maa-framework-go/v4@v4.0.0
 - [v3 → v4.0.0 迁移指南](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/zh/migration/from-v3.md)
 - [beta.18 → beta.19 迁移指南](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/zh/migration/from-v4.0.0-beta.18.md)
 - [beta.19 → v4.0.0 迁移指南](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/zh/migration/from-v4.0.0-beta.19.md)
-- [详细变更记录](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/CHANGELOG.md)
 
 ### 贡献者
 
@@ -308,10 +307,7 @@ See the [README](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/README.m
 - [v3 → v4.0.0 migration guide](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/en/migration/from-v3.md)
 - [beta.18 → beta.19 migration guide](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/en/migration/from-v4.0.0-beta.18.md)
 - [beta.19 → v4.0.0 migration guide](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/docs/en/migration/from-v4.0.0-beta.19.md)
-- [Detailed changelog](https://github.com/MaaXYZ/maa-framework-go/blob/v4.0.0/CHANGELOG.md)
 
 ### Contributors
 
 Thanks to [@Aliothmoon](https://github.com/Aliothmoon), [@dongwlin](https://github.com/dongwlin), [@kqcoxn](https://github.com/kqcoxn), [@litwak913](https://github.com/litwak913), [@MistEO](https://github.com/MistEO), [@zmdyy0318](https://github.com/zmdyy0318).
-
-Full Changelog: [v3.6.0-beta.5…v4.0.0](https://github.com/MaaXYZ/maa-framework-go/compare/v3.6.0-beta.5...v4.0.0)

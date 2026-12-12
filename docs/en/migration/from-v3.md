@@ -4,7 +4,7 @@ English | [简体中文](../../zh/migration/from-v3.md)
 
 This guide covers migration from `v3.6.0-beta.5` to `v4.0.0`.
 
-Projects already using v4 should choose either [beta.18 → beta.19](from-v4.0.0-beta.18.md) or [beta.19 → v4.0.0](from-v4.0.0-beta.19.md) based on their starting version. See [CHANGELOG](../../../CHANGELOG.md) for the detailed changes. This guide follows the order of changes needed in application code.
+Projects already using v4 should choose either [beta.18 → beta.19](from-v4.0.0-beta.18.md) or [beta.19 → v4.0.0](from-v4.0.0-beta.19.md) based on their starting version. This guide follows the order of changes needed in application code.
 
 ## 1. Update module paths and native libraries
 

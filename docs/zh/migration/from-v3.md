@@ -4,7 +4,7 @@
 
 本指南覆盖 `v3.6.0-beta.5` → `v4.0.0` 的迁移。
 
-已经使用 v4 的项目请按起点选择 [beta.18 → beta.19](from-v4.0.0-beta.18.md) 或 [beta.19 → v4.0.0](from-v4.0.0-beta.19.md)。变更详单见 [CHANGELOG](../../../CHANGELOG.md)，本指南按实际修改顺序组织。
+已经使用 v4 的项目请按起点选择 [beta.18 → beta.19](from-v4.0.0-beta.18.md) 或 [beta.19 → v4.0.0](from-v4.0.0-beta.19.md)。本指南按实际修改顺序组织。
 
 ## 1. 更新模块路径和原生库
 
