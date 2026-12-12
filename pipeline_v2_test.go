@@ -641,3 +641,16 @@ func TestPipelineBindTargetRoundTrip(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"action":"BindTarget","win32":{"method":"Window","window_regex":"^Example Game$"},"bind_timeout":0}`), &node))
 	require.Equal(t, &want, node.Action.Param)
 }
+
+func TestPipelineAppTargets(t *testing.T) {
+	const windowed = `"C:\Program Files\Example\Example.exe" --windowed`
+	pipeline := NewPipeline().
+		AddNode(NewNode("Launch").SetAction(ActStartApp(windowed))).
+		AddNode(NewNode("Stop").SetAction(ActStopApp("Example.exe")))
+	encoded, err := json.Marshal(pipeline)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"Launch":{"action":{"type":"StartApp","param":{"package":"\"C:\\Program Files\\Example\\Example.exe\" --windowed"}}},
+		"Stop":{"action":{"type":"StopApp","param":{"package":"Example.exe"}}}
+	}`, string(encoded))
+}
