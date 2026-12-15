@@ -27,7 +27,7 @@
 ## 要求
 
 - **Go 1.25 及以上**
-- **MaaFramework** - 本绑定跟踪最新的 MaaFramework 版本（包括预发布版），不保证兼容更早的版本。头部徽章记录的是本绑定发布前通过单元测试的 MaaFramework 版本，是验证基线，不是版本要求。
+- **MaaFramework v6.1.0-rc.1 或更新版本** - 请使用同一发行版的四个运行时库。即使应用只用 ADB，`maa.Init` 也会在启动时解析 Browser 和 HDC 设备枚举所需的符号。本绑定跟踪最新的 MaaFramework 版本（包括预发布版）。头部徽章记录的是本绑定发布前通过单元测试的 MaaFramework 版本。
 
 ## 安装
 
@@ -132,7 +132,7 @@ fmt.Println(detail)
 - [Go 包文档](https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4)
 - [迁移指南](docs/zh/migration/README.md)
 
-通过 `FindHarmonyOSDevices` 选择 HDC 路径和设备序列号。连接 Chrome 时，先用 `FindBrowserPages` 选择页面，再将同一份 `browser.Connection` 和目标 ID 传给 `NewBrowserController`。Launch 模式传空目标 ID，连接时打开指定网址。以上接口需要 MaaFramework v6.1.0-rc.1 或更新版本。
+通过 `FindHarmonyOSDevices` 选择 HDC 路径和设备序列号。连接 Chrome 时，先用 `FindBrowserPages` 选择页面，再将同一份 `browser.Connection` 和目标 ID 传给 `NewBrowserController`。Launch 模式传空目标 ID，连接时打开指定网址。
 
 ## 贡献
 

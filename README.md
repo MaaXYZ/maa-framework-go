@@ -27,7 +27,7 @@ Go binding for [MaaFramework](https://github.com/MaaXYZ/MaaFramework), a cross-p
 ## Requirements
 
 - **Go 1.25 or later**
-- **MaaFramework** - Tracks the latest MaaFramework release, including prereleases; compatibility with older releases is not guaranteed. The header badge records the MaaFramework release that passed unit tests before this binding's latest release; it is a tested baseline, not a version requirement.
+- **MaaFramework v6.1.0-rc.1 or later** - Use all four runtime libraries from the same release. `maa.Init` resolves the Browser and HDC discovery symbols at startup, even if your application only uses ADB. This binding tracks the latest release, including prereleases. The header badge records the version tested before the latest binding release.
 
 ## Installation
 
@@ -132,7 +132,7 @@ For more examples, see the [examples](examples) directory:
 - [Go Package Documentation](https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4)
 - [Migration guides](docs/en/migration/README.md)
 
-Use `FindHarmonyOSDevices` to select an HDC executable and serial. For Chrome, pass the same `browser.Connection` to `FindBrowserPages` and `NewBrowserController` with a selected target ID. Launch mode uses an empty target ID and opens the configured URL on connection. These APIs require MaaFramework v6.1.0-rc.1 or later.
+Use `FindHarmonyOSDevices` to select an HDC executable and serial. For Chrome, pass the same `browser.Connection` to `FindBrowserPages` and `NewBrowserController` with a selected target ID. Launch mode uses an empty target ID and opens the configured URL on connection.
 
 ## Contributing
 
