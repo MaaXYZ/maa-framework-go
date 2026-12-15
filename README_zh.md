@@ -11,7 +11,7 @@
     <a href="https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4"><img alt="go reference" src="https://pkg.go.dev/badge/github.com/MaaXYZ/maa-framework-go/v4.svg"></a>
   </div>
   <div>
-    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-beta.2"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
+    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-rc.1"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
     <a href="https://deepwiki.com/MaaXYZ/maa-framework-go"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   </div>
 </div>
@@ -131,6 +131,8 @@ fmt.Println(detail)
 - [集成文档](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/zh_cn/2.1-%E9%9B%86%E6%88%90%E6%96%87%E6%A1%A3.md)
 - [Go 包文档](https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4)
 - [迁移指南](docs/zh/migration/README.md)
+
+通过 `FindHarmonyOSDevices` 选择 HDC 路径和设备序列号。连接 Chrome 时，先用 `FindBrowserPages` 选择页面，再将同一份 `browser.Connection` 和目标 ID 传给 `NewBrowserController`。Launch 模式传空目标 ID，连接时打开指定网址。以上接口需要 MaaFramework v6.1.0-rc.1 或更新版本。
 
 ## 贡献
 

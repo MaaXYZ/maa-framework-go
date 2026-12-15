@@ -11,7 +11,7 @@
     <a href="https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4"><img alt="go reference" src="https://pkg.go.dev/badge/github.com/MaaXYZ/maa-framework-go/v4.svg"></a>
   </div>
   <div>
-    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-beta.2"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
+    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-rc.1"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
     <a href="https://deepwiki.com/MaaXYZ/maa-framework-go"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   </div>
 </div>
@@ -131,6 +131,8 @@ For more examples, see the [examples](examples) directory:
 - [Integration Guide](https://github.com/MaaXYZ/MaaFramework/blob/main/docs/en_us/2.1-Integration.md)
 - [Go Package Documentation](https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4)
 - [Migration guides](docs/en/migration/README.md)
+
+Use `FindHarmonyOSDevices` to select an HDC executable and serial. For Chrome, pass the same `browser.Connection` to `FindBrowserPages` and `NewBrowserController` with a selected target ID. Launch mode uses an empty target ID and opens the configured URL on connection. These APIs require MaaFramework v6.1.0-rc.1 or later.
 
 ## Contributing
 
