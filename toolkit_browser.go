@@ -2,6 +2,7 @@ package maa
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/controller/browser"
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
@@ -19,6 +20,9 @@ type BrowserPage struct {
 func FindBrowserPages(connection browser.Connection) ([]*BrowserPage, error) {
 	if connection.Mode == browser.ConnectionLaunch {
 		return nil, errors.New("Launch does not enumerate browser pages")
+	}
+	if !validBrowserConnectionMode(connection.Mode) {
+		return nil, fmt.Errorf("invalid browser connection mode %d", connection.Mode)
 	}
 	raw, err := browserConnection(connection)
 	if err != nil {

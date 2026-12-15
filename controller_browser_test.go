@@ -25,6 +25,12 @@ func TestBrowserConnection(t *testing.T) {
 	require.Error(t, err)
 	_, err = FindBrowserPages(browser.Connection{Mode: browser.ConnectionEndpoint, Endpoint: "http://localhost\x00ignored"})
 	require.Error(t, err)
+	_, err = NewBrowserController("tab", browser.Connection{Mode: browser.ConnectionMode(99)}, browser.InputMouse)
+	require.ErrorContains(t, err, "invalid browser connection mode")
+	_, err = NewBrowserController("", browser.Connection{Mode: browser.ConnectionAttach}, browser.InputNone)
+	require.ErrorContains(t, err, "invalid browser input method")
+	_, err = FindBrowserPages(browser.Connection{Mode: browser.ConnectionMode(99)})
+	require.ErrorContains(t, err, "invalid browser connection mode")
 }
 
 func TestBrowserPageSnapshot(t *testing.T) {
