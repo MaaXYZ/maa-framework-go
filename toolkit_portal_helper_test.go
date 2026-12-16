@@ -89,42 +89,21 @@ func TestToolkit_PortalHelperBoundary(t *testing.T) {
 }
 
 func TestToolkit_PortalHelper(t *testing.T) {
-	create := native.MaaToolkitPortalHelperCreate
-	destroy := native.MaaToolkitPortalHelperDestroy
-	openStream := native.MaaToolkitPortalHelperOpenStream
-	getPersist := native.MaaToolkitPortalHelperGetPersist
-	setPersist := native.MaaToolkitPortalHelperSetPersist
-	getFD := native.MaaToolkitPortalHelperGetPipeWireFD
-	getNodeID := native.MaaToolkitPortalHelperGetPipeWireNodeID
-	getToken := native.MaaToolkitPortalHelperGetRestoreToken
-	setToken := native.MaaToolkitPortalHelperSetRestoreToken
-	t.Cleanup(func() {
-		native.MaaToolkitPortalHelperCreate = create
-		native.MaaToolkitPortalHelperDestroy = destroy
-		native.MaaToolkitPortalHelperOpenStream = openStream
-		native.MaaToolkitPortalHelperGetPersist = getPersist
-		native.MaaToolkitPortalHelperSetPersist = setPersist
-		native.MaaToolkitPortalHelperGetPipeWireFD = getFD
-		native.MaaToolkitPortalHelperGetPipeWireNodeID = getNodeID
-		native.MaaToolkitPortalHelperGetRestoreToken = getToken
-		native.MaaToolkitPortalHelperSetRestoreToken = setToken
-	})
-
 	destroyed := 0
 	persist := false
 	token := ""
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 42 }
-	native.MaaToolkitPortalHelperDestroy = func(handle uintptr) {
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperCreate, func() uintptr { return 42 })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperDestroy, func(handle uintptr) {
 		require.Equal(t, uintptr(42), handle)
 		destroyed++
-	}
-	native.MaaToolkitPortalHelperOpenStream = func(handle uintptr) bool { return handle == 42 }
-	native.MaaToolkitPortalHelperGetPersist = func(uintptr) bool { return persist }
-	native.MaaToolkitPortalHelperSetPersist = func(_ uintptr, enable bool) { persist = enable }
-	native.MaaToolkitPortalHelperGetPipeWireFD = func(uintptr) int32 { return 17 }
-	native.MaaToolkitPortalHelperGetPipeWireNodeID = func(uintptr) uint32 { return 23 }
-	native.MaaToolkitPortalHelperGetRestoreToken = func(uintptr) string { return token }
-	native.MaaToolkitPortalHelperSetRestoreToken = func(_ uintptr, value string) { token = value }
+	})
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperOpenStream, func(handle uintptr) bool { return handle == 42 })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperGetPersist, func(uintptr) bool { return persist })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperSetPersist, func(_ uintptr, enable bool) { persist = enable })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperGetPipeWireFD, func(uintptr) int32 { return 17 })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperGetPipeWireNodeID, func(uintptr) uint32 { return 23 })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperGetRestoreToken, func(uintptr) string { return token })
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperSetRestoreToken, func(_ uintptr, value string) { token = value })
 
 	helper, err := NewPortalHelper()
 	require.NoError(t, err)
@@ -140,26 +119,20 @@ func TestToolkit_PortalHelper(t *testing.T) {
 	require.Equal(t, 1, destroyed)
 	require.Error(t, helper.OpenStream())
 
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 0 }
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperCreate, func() uintptr { return 0 })
 	helper, err = NewPortalHelper()
 	require.Error(t, err)
 	require.Nil(t, helper)
 }
 
 func TestToolkit_PortalHelperConcurrentDestroy(t *testing.T) {
-	create, destroy := native.MaaToolkitPortalHelperCreate, native.MaaToolkitPortalHelperDestroy
-	t.Cleanup(func() {
-		native.MaaToolkitPortalHelperCreate = create
-		native.MaaToolkitPortalHelperDestroy = destroy
-	})
-
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 42 }
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperCreate, func() uintptr { return 42 })
 	entered := make(chan uintptr, 2)
 	releaseDestroy := make(chan struct{})
-	native.MaaToolkitPortalHelperDestroy = func(handle uintptr) {
+	replaceNativeForTest(t, &native.MaaToolkitPortalHelperDestroy, func(handle uintptr) {
 		entered <- handle
 		<-releaseDestroy
-	}
+	})
 
 	before := liveNativeObjects.Load()
 	helper, err := NewPortalHelper()

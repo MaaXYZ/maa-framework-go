@@ -320,9 +320,8 @@ func TestTasker_RejectsBindingsWhileRunning(t *testing.T) {
 		require.NoError(t, ctrl.Destroy())
 	}()
 
-	oldRunning := native.MaaTaskerRunning
-	native.MaaTaskerRunning = func(uintptr) bool { return true }
-	defer func() { native.MaaTaskerRunning = oldRunning }()
+	restoreRunning := replaceNativeForTest(t, &native.MaaTaskerRunning, func(uintptr) bool { return true })
+	defer restoreRunning()
 	require.ErrorIs(t, tasker.BindResource(res), ErrTaskerRunning)
 	require.ErrorIs(t, tasker.BindController(ctrl), ErrTaskerRunning)
 	require.Nil(t, tasker.GetResource())
@@ -341,8 +340,6 @@ func TestTasker_PostAndBindDoNotInterleave(t *testing.T) {
 		require.NoError(t, res.Destroy())
 	}()
 
-	oldPost := native.MaaTaskerPostTask
-	oldRunning := native.MaaTaskerRunning
 	started := make(chan struct{})
 	release := make(chan struct{})
 	defer func() {
@@ -353,16 +350,14 @@ func TestTasker_PostAndBindDoNotInterleave(t *testing.T) {
 		}
 	}()
 	var running atomic.Bool
-	native.MaaTaskerPostTask = func(uintptr, string, string) int64 {
+	restorePost := replaceNativeForTest(t, &native.MaaTaskerPostTask, func(uintptr, string, string) int64 {
 		close(started)
 		<-release
 		return 0
-	}
-	native.MaaTaskerRunning = func(uintptr) bool { return running.Load() }
-	defer func() {
-		native.MaaTaskerPostTask = oldPost
-		native.MaaTaskerRunning = oldRunning
-	}()
+	})
+	defer restorePost()
+	restoreRunning := replaceNativeForTest(t, &native.MaaTaskerRunning, func(uintptr) bool { return running.Load() })
+	defer restoreRunning()
 
 	posted := make(chan struct{})
 	go func() {
@@ -397,9 +392,7 @@ func (v *destroyOnMarshal) MarshalJSON() ([]byte, error) {
 func TestTasker_DestroyFromMarshalReturnsInUse(t *testing.T) {
 	tasker, err := NewTasker()
 	require.NoError(t, err)
-	oldPost := native.MaaTaskerPostTask
-	native.MaaTaskerPostTask = func(uintptr, string, string) int64 { return 0 }
-	defer func() { native.MaaTaskerPostTask = oldPost }()
+	replaceNativeForTest(t, &native.MaaTaskerPostTask, func(uintptr, string, string) int64 { return 0 })
 
 	value := &destroyOnMarshal{tasker: tasker}
 	taskJob, err := tasker.PostTask("entry", value)
@@ -468,20 +461,10 @@ func TestCallbackContextExpires(t *testing.T) {
 }
 
 func TestCallbackContext_ExternalTaskerAndControllerExpire(t *testing.T) {
-	oldGetTasker := native.MaaContextGetTasker
-	oldGetController := native.MaaTaskerGetController
-	oldGetResource := native.MaaTaskerGetResource
-	oldClone := native.MaaContextClone
-	native.MaaContextGetTasker = func(uintptr) uintptr { return 123 }
-	native.MaaTaskerGetController = func(uintptr) uintptr { return 456 }
-	native.MaaTaskerGetResource = func(uintptr) uintptr { return 457 }
-	native.MaaContextClone = func(uintptr) uintptr { return 790 }
-	defer func() {
-		native.MaaContextGetTasker = oldGetTasker
-		native.MaaTaskerGetController = oldGetController
-		native.MaaTaskerGetResource = oldGetResource
-		native.MaaContextClone = oldClone
-	}()
+	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr { return 123 })
+	replaceNativeForTest(t, &native.MaaTaskerGetController, func(uintptr) uintptr { return 456 })
+	replaceNativeForTest(t, &native.MaaTaskerGetResource, func(uintptr) uintptr { return 457 })
+	replaceNativeForTest(t, &native.MaaContextClone, func(uintptr) uintptr { return 790 })
 
 	ctx := newCallbackContext(789)
 	clone := ctx.Clone()
@@ -515,27 +498,19 @@ func TestCallbackContext_ExternalTaskerAndControllerExpire(t *testing.T) {
 func TestCallbackContext_ActiveRunCompletesDuringInvalidation(t *testing.T) {
 	tasker, err := NewTasker()
 	require.NoError(t, err)
-	oldGetTasker := native.MaaContextGetTasker
-	oldRunTask := native.MaaContextRunTask
-	oldGetDetail := native.MaaTaskerGetTaskDetail
+	t.Cleanup(func() { require.NoError(t, tasker.Destroy()) })
 	started := make(chan struct{})
 	release := make(chan struct{})
-	native.MaaContextGetTasker = func(uintptr) uintptr { return tasker.handle }
-	native.MaaContextRunTask = func(uintptr, string, string) int64 {
+	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr { return tasker.handle })
+	replaceNativeForTest(t, &native.MaaContextRunTask, func(uintptr, string, string) int64 {
 		close(started)
 		<-release
 		return 42
-	}
-	native.MaaTaskerGetTaskDetail = func(_ uintptr, _ int64, _ uintptr, _ uintptr, size *uint64, _ *int32) bool {
+	})
+	replaceNativeForTest(t, &native.MaaTaskerGetTaskDetail, func(_ uintptr, _ int64, _ uintptr, _ uintptr, size *uint64, _ *int32) bool {
 		*size = 0
 		return true
-	}
-	defer func() {
-		native.MaaContextGetTasker = oldGetTasker
-		native.MaaContextRunTask = oldRunTask
-		native.MaaTaskerGetTaskDetail = oldGetDetail
-		require.NoError(t, tasker.Destroy())
-	}()
+	})
 
 	ctx := newCallbackContext(789)
 	result := make(chan error, 1)
@@ -567,23 +542,11 @@ func TestAgentClient_HoldsRegisteredHandles(t *testing.T) {
 	require.NoError(t, err)
 	tasker, err := NewTasker()
 	require.NoError(t, err)
-	oldDestroy := native.MaaAgentClientDestroy
-	oldBind := native.MaaAgentClientBindResource
-	oldResSink := native.MaaAgentClientRegisterResourceSink
-	oldCtrlSink := native.MaaAgentClientRegisterControllerSink
-	oldTaskerSink := native.MaaAgentClientRegisterTaskerSink
-	native.MaaAgentClientDestroy = func(uintptr) {}
-	native.MaaAgentClientBindResource = func(uintptr, uintptr) bool { return true }
-	native.MaaAgentClientRegisterResourceSink = func(uintptr, uintptr) bool { return true }
-	native.MaaAgentClientRegisterControllerSink = func(uintptr, uintptr) bool { return true }
-	native.MaaAgentClientRegisterTaskerSink = func(uintptr, uintptr) bool { return true }
-	defer func() {
-		native.MaaAgentClientDestroy = oldDestroy
-		native.MaaAgentClientBindResource = oldBind
-		native.MaaAgentClientRegisterResourceSink = oldResSink
-		native.MaaAgentClientRegisterControllerSink = oldCtrlSink
-		native.MaaAgentClientRegisterTaskerSink = oldTaskerSink
-	}()
+	replaceNativeForTest(t, &native.MaaAgentClientDestroy, func(uintptr) {})
+	replaceNativeForTest(t, &native.MaaAgentClientBindResource, func(uintptr, uintptr) bool { return true })
+	replaceNativeForTest(t, &native.MaaAgentClientRegisterResourceSink, func(uintptr, uintptr) bool { return true })
+	replaceNativeForTest(t, &native.MaaAgentClientRegisterControllerSink, func(uintptr, uintptr) bool { return true })
+	replaceNativeForTest(t, &native.MaaAgentClientRegisterTaskerSink, func(uintptr, uintptr) bool { return true })
 	client := newAgentClientByHandle(123)
 	t.Cleanup(func() {
 		require.NoError(t, client.Destroy())
@@ -607,10 +570,8 @@ func TestAgentClient_HoldsRegisteredHandles(t *testing.T) {
 }
 
 func TestAgentClient_DestroyReportsActiveCall(t *testing.T) {
-	oldDestroy := native.MaaAgentClientDestroy
 	var destroyed int
-	native.MaaAgentClientDestroy = func(uintptr) { destroyed++ }
-	defer func() { native.MaaAgentClientDestroy = oldDestroy }()
+	replaceNativeForTest(t, &native.MaaAgentClientDestroy, func(uintptr) { destroyed++ })
 	client := newAgentClientByHandle(123)
 	_, done, err := client.state.begin()
 	require.NoError(t, err)

@@ -33,9 +33,7 @@ func TestController_PostConnectNativeInvalidID(t *testing.T) {
 	ctrl := createBlankController(t)
 	defer ctrl.Destroy()
 
-	oldPost := native.MaaControllerPostConnection
-	native.MaaControllerPostConnection = func(uintptr) int64 { return 0 }
-	defer func() { native.MaaControllerPostConnection = oldPost }()
+	replaceNativeForTest(t, &native.MaaControllerPostConnection, func(uintptr) int64 { return 0 })
 
 	job, err := ctrl.PostConnect()
 	require.Error(t, err)
@@ -49,9 +47,7 @@ func TestController_PostScreencapNativeInvalidID(t *testing.T) {
 	ctrl := createBlankController(t)
 	defer ctrl.Destroy()
 
-	oldPost := native.MaaControllerPostScreencap
-	native.MaaControllerPostScreencap = func(uintptr) int64 { return 0 }
-	defer func() { native.MaaControllerPostScreencap = oldPost }()
+	replaceNativeForTest(t, &native.MaaControllerPostScreencap, func(uintptr) int64 { return 0 })
 
 	job, err := ctrl.PostScreencap()
 	require.Error(t, err)

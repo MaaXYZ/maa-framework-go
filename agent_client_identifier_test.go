@@ -1,7 +1,6 @@
 package maa
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,7 +23,6 @@ const (
 
 	agentClientTcpReadyWait = 10 * time.Second
 	agentClientTcpExitWait  = 10 * time.Second
-	agentClientTcpKillWait  = 5 * time.Second
 	agentClientTcpPollEvery = 20 * time.Millisecond
 )
 
@@ -100,7 +98,7 @@ func TestAgentClient_TcpPortIdentifierAndPairing(t *testing.T) {
 	res, err = NewResource()
 	require.NoError(t, err)
 	require.NoError(t, client.BindResource(res))
-	require.NoError(t, client.Connect(), "connect failed; server log:\n%s", readAgentClientTcpLog(logPath))
+	require.NoError(t, client.Connect(), "connect failed; server log:\n%s", readTestLog(logPath))
 	connected = true
 	require.True(t, client.Connected())
 	require.True(t, client.Alive())
@@ -113,8 +111,8 @@ func TestAgentClient_TcpPortIdentifierAndPairing(t *testing.T) {
 
 	// Join in the child returns once the client disconnects, so the child must
 	// exit cleanly after finishing its own shutdown sequence.
-	waitErr := server.wait(t, logPath)
-	require.NoError(t, waitErr, "agent server child failed; log:\n%s", readAgentClientTcpLog(logPath))
+	waitErr := server.wait(t, agentClientTcpExitWait, "agent server child did not exit after disconnect; log:\n"+readTestLog(logPath))
+	require.NoError(t, waitErr, "agent server child failed; log:\n%s", readTestLog(logPath))
 }
 
 // runAgentClientTcpServerHelper starts a real Agent Server bound to the given
@@ -135,23 +133,8 @@ func runAgentClientTcpServerHelper(t *testing.T) {
 	AgentServerShutDown()
 }
 
-// agentClientTcpServer tracks the child server process, its exit state, and
-// its log path. Every receive from done must go through recordExit so later
-// checks see a consistent exit state.
-type agentClientTcpServer struct {
-	logPath string
-	cmd     *exec.Cmd
-	done    chan error
-	exited  bool
-	exitErr error
-}
-
-func startAgentClientTcpServer(t *testing.T, port, readyPath, logPath string) *agentClientTcpServer {
+func startAgentClientTcpServer(t *testing.T, port, readyPath, logPath string) *testChildProcess {
 	t.Helper()
-
-	logFile, err := os.Create(logPath)
-	require.NoError(t, err)
-
 	cmd := exec.Command(os.Args[0],
 		"-test.run=^TestAgentClient_TcpPortIdentifierAndPairing$",
 		"-test.count=1",
@@ -162,101 +145,14 @@ func startAgentClientTcpServer(t *testing.T, port, readyPath, logPath string) *a
 		agentClientTcpPortEnv+"="+port,
 		agentClientTcpReadyEnv+"="+readyPath,
 	)
-	cmd.Stdout = logFile
-	cmd.Stderr = logFile
-	require.NoError(t, cmd.Start())
-	require.NoError(t, logFile.Close())
-
-	server := &agentClientTcpServer{logPath: logPath, cmd: cmd, done: make(chan error, 1)}
-	go func() { server.done <- cmd.Wait() }()
-	t.Cleanup(func() {
-		if server.killAndReap() {
-			return
-		}
-		t.Error("agent server child did not exit after kill")
-	})
-	return server
-}
-
-func (s *agentClientTcpServer) recordExit(err error) {
-	s.exited = true
-	s.exitErr = err
-}
-
-// pollExit reports whether the child has exited, draining a wait result that
-// is already available.
-func (s *agentClientTcpServer) pollExit() bool {
-	if !s.exited {
-		select {
-		case err := <-s.done:
-			s.recordExit(err)
-		default:
-		}
-	}
-	return s.exited
-}
-
-// wait blocks until the child exits or the deadline expires, returning the
-// child's wait error or a timeout error.
-func (s *agentClientTcpServer) wait(t *testing.T, logPath string) error {
-	t.Helper()
-
-	if s.pollExit() {
-		return s.exitErr
-	}
-	select {
-	case err := <-s.done:
-		s.recordExit(err)
-		return err
-	case <-time.After(agentClientTcpExitWait):
-		return errors.New("agent server child did not exit after disconnect; log:\n" + readAgentClientTcpLog(logPath))
-	}
-}
-
-func (s *agentClientTcpServer) killAndReap() bool {
-	if s.pollExit() {
-		return true
-	}
-	if err := s.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-		return false
-	}
-	select {
-	case err := <-s.done:
-		s.recordExit(err)
-		return true
-	case <-time.After(agentClientTcpKillWait):
-		return false
-	}
+	return startTestChildProcess(t, cmd, logPath)
 }
 
 // waitAgentClientTcpReady polls for the child's ready file, failing early when
 // the child exits before the server came up.
-func waitAgentClientTcpReady(t *testing.T, readyPath string, server *agentClientTcpServer, logPath string) {
+func waitAgentClientTcpReady(t *testing.T, readyPath string, server *testChildProcess, logPath string) {
 	t.Helper()
-
-	deadline := time.NewTimer(agentClientTcpReadyWait)
-	defer deadline.Stop()
-	tick := time.NewTicker(agentClientTcpPollEvery)
-	defer tick.Stop()
-	for {
-		if _, err := os.Stat(readyPath); err == nil {
-			return
-		}
-		select {
-		case err := <-server.done:
-			server.recordExit(err)
-			t.Fatalf("agent server child exited before becoming ready: %v\n%s", err, readAgentClientTcpLog(logPath))
-		case <-deadline.C:
-			t.Fatalf("timed out waiting for the agent server child; log:\n%s", readAgentClientTcpLog(logPath))
-		case <-tick.C:
-		}
-	}
-}
-
-func readAgentClientTcpLog(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err.Error()
-	}
-	return string(data)
+	waitForTestFile(t, readyPath, agentClientTcpReadyWait, agentClientTcpPollEvery, server,
+		"agent server child exited before becoming ready",
+		"timed out waiting for the agent server child; log:\n"+readTestLog(logPath))
 }

@@ -400,34 +400,31 @@ func TestResource_OverridePipeline_AutoUp(t *testing.T) {
 				return &Action{Type: ActionTypeKeyDown, Param: &KeyDownParam{Key: 65, AutoUp: autoUp}}
 			}
 			enabled, disabled := true, false
-			for _, step := range []struct {
-				name  string
-				value *bool
-				want  bool
-			}{
+			runTrinaryInheritance(t, []trinaryStep[bool]{
 				{"enable", &enabled, true},
 				{"inherit enabled", nil, true},
 				{"disable", &disabled, false},
 				{"inherit disabled", nil, false},
-			} {
+			}, func(autoUp *bool) {
 				require.NoError(t, res.OverridePipeline(map[string]*Node{
-					"AutoUp": {Action: makeAction(step.value)},
-				}), step.name)
+					"AutoUp": {Action: makeAction(autoUp)},
+				}))
+			}, func(t *testing.T) bool {
 				node, err := res.GetNode("AutoUp")
-				require.NoError(t, err, step.name)
+				require.NoError(t, err)
 				require.NotNil(t, node.Action)
-				var autoUp *bool
 				switch p := node.Action.Param.(type) {
 				case *TouchDownParam:
-					autoUp = p.AutoUp
+					require.NotNil(t, p.AutoUp)
+					return *p.AutoUp
 				case *KeyDownParam:
-					autoUp = p.AutoUp
+					require.NotNil(t, p.AutoUp)
+					return *p.AutoUp
 				default:
 					t.Fatalf("unexpected parameter type %T", node.Action.Param)
+					return false
 				}
-				require.NotNil(t, autoUp, step.name)
-				require.Equal(t, step.want, *autoUp, step.name)
-			}
+			})
 		})
 	}
 }

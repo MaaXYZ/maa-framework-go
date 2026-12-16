@@ -44,7 +44,6 @@ const (
 const (
 	agentServerDetachFileWait   = 10 * time.Second
 	agentServerDetachProcWait   = 15 * time.Second
-	agentServerDetachKillWait   = 5 * time.Second
 	agentServerDetachPollPeriod = 20 * time.Millisecond
 
 	// agentServerDetachParkWatch is how long the parent watches a parked helper
@@ -286,29 +285,20 @@ func readAgentServerDetachReport(t *testing.T, path, logPath string) agentServer
 
 	data, err := os.ReadFile(path)
 	require.NoError(t, err, "missing release report; server helper output:\n%s",
-		readAgentServerDetachLog(logPath))
+		readTestLog(logPath))
 	var report agentServerDetachReport
 	require.NoError(t, json.Unmarshal(data, &report))
 	return report
 }
 
-// agentServerDetachChild tracks one helper process, its exit state, and its
-// log path.
+// agentServerDetachChild tracks one helper process and its role.
 type agentServerDetachChild struct {
-	role    string
-	logPath string
-	cmd     *exec.Cmd
-	done    chan error
-	exited  bool
-	exitErr error
+	*testChildProcess
+	role string
 }
 
 func startAgentServerDetachChild(t *testing.T, role, identifier, dir, logPath string) *agentServerDetachChild {
 	t.Helper()
-
-	logFile, err := os.Create(logPath)
-	require.NoError(t, err)
-
 	ctx, cancel := context.WithTimeout(context.Background(), agentServerDetachProcWait+2*time.Second)
 	cmd := exec.CommandContext(ctx, os.Args[0],
 		"-test.run=^TestAgentServerDetachJoinKeepsReleaseBlocked$",
@@ -320,64 +310,14 @@ func startAgentServerDetachChild(t *testing.T, role, identifier, dir, logPath st
 		agentServerDetachIDEnv+"="+identifier,
 		agentServerDetachDirEnv+"="+dir,
 	)
-	cmd.Stdout = logFile
-	cmd.Stderr = logFile
-	require.NoError(t, cmd.Start())
-	require.NoError(t, logFile.Close())
-
-	child := &agentServerDetachChild{
-		role:    role,
-		logPath: logPath,
-		cmd:     cmd,
-		done:    make(chan error, 1),
-	}
-	go func() {
-		defer cancel()
-		child.done <- cmd.Wait()
-	}()
-
-	t.Cleanup(func() {
-		if child.killAndReap() {
-			return
-		}
-		t.Errorf("%s helper process did not exit after kill", role)
-	})
-	return child
-}
-
-// recordExit stores the helper's wait result. Every receive from done must go
-// through this so later checks see a consistent exit state.
-func (c *agentServerDetachChild) recordExit(err error) {
-	c.exited = true
-	c.exitErr = err
-}
-
-// pollExit reports whether the helper has exited, draining a wait result that
-// is already available.
-func (c *agentServerDetachChild) pollExit() bool {
-	if !c.exited {
-		select {
-		case err := <-c.done:
-			c.recordExit(err)
-		default:
-		}
-	}
-	return c.exited
+	child := startTestChildProcess(t, cmd, logPath)
+	t.Cleanup(cancel)
+	return &agentServerDetachChild{testChildProcess: child, role: role}
 }
 
 func (c *agentServerDetachChild) wait(t *testing.T) error {
 	t.Helper()
-
-	if c.pollExit() {
-		return c.exitErr
-	}
-	select {
-	case err := <-c.done:
-		c.recordExit(err)
-		return err
-	case <-time.After(agentServerDetachProcWait):
-		return errors.New(c.role + " helper timed out")
-	}
+	return c.testChildProcess.wait(t, agentServerDetachProcWait, c.role+" helper timed out")
 }
 
 // requireRunning fails when a helper that must stay parked has exited. The
@@ -400,7 +340,7 @@ func (c *agentServerDetachChild) requireRunning(t *testing.T) {
 		return
 	}
 	t.Fatalf("%s helper exited instead of staying alive for the parent to terminate it: %v\n%s",
-		c.role, c.exitErr, readAgentServerDetachLog(c.logPath))
+		c.role, c.exitErr, readTestLog(c.logPath))
 }
 
 // terminate kills a parked helper and reaps it. The helper can only leave the
@@ -413,31 +353,13 @@ func (c *agentServerDetachChild) terminate(t *testing.T) {
 		return
 	}
 	t.Errorf("%s helper did not exit after the parent killed it\n%s",
-		c.role, readAgentServerDetachLog(c.logPath))
-}
-
-// killAndReap stops the helper if it is still running and waits for it to be
-// reaped, reporting whether the helper is known to have exited.
-func (c *agentServerDetachChild) killAndReap() bool {
-	if c.pollExit() {
-		return true
-	}
-	if err := c.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-		return false
-	}
-	select {
-	case err := <-c.done:
-		c.recordExit(err)
-		return true
-	case <-time.After(agentServerDetachKillWait):
-		return false
-	}
+		c.role, readTestLog(c.logPath))
 }
 
 // agentServerDetachLogs formats both helper logs for a parent failure message.
 func agentServerDetachLogs(server, client *agentServerDetachChild) string {
 	return fmt.Sprintf("server helper log:\n%s\nclient helper log:\n%s",
-		readAgentServerDetachLog(server.logPath), readAgentServerDetachLog(client.logPath))
+		readTestLog(server.logPath), readTestLog(client.logPath))
 }
 
 // waitAgentServerDetachRelease waits for the server helper to signal that
@@ -485,21 +407,8 @@ func waitAgentServerDetachRelease(t *testing.T, path string, server, client *age
 
 func waitAgentServerDetachFile(t *testing.T, path string, timeout time.Duration) {
 	t.Helper()
-
-	deadline := time.NewTimer(timeout)
-	defer deadline.Stop()
-	tick := time.NewTicker(agentServerDetachPollPeriod)
-	defer tick.Stop()
-	for {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		select {
-		case <-deadline.C:
-			t.Fatalf("timed out waiting for %s", filepath.Base(path))
-		case <-tick.C:
-		}
-	}
+	waitForTestFile(t, path, timeout, agentServerDetachPollPeriod, nil, "",
+		"timed out waiting for "+filepath.Base(path))
 }
 
 func newAgentServerDetachIdentifier() (string, error) {
@@ -508,12 +417,4 @@ func newAgentServerDetachIdentifier() (string, error) {
 		return "", err
 	}
 	return "detach-release-" + hex.EncodeToString(buf[:]), nil
-}
-
-func readAgentServerDetachLog(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err.Error()
-	}
-	return string(data)
 }

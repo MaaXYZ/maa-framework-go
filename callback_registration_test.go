@@ -10,11 +10,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func replaceNativeForTest[T any](t *testing.T, target *T, replacement T) {
+func replaceNativeForTest[T any](t *testing.T, target *T, replacement T) func() {
 	t.Helper()
 	original := *target
 	*target = replacement
-	t.Cleanup(func() { *target = original })
+	restored := false
+	restore := func() {
+		if restored {
+			return
+		}
+		restored = true
+		*target = original
+	}
+	t.Cleanup(restore)
+	return restore
 }
 
 func eventCallbackCount() int {

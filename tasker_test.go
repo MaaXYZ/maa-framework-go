@@ -49,9 +49,7 @@ func TestTasker_PostRecognition_CreateBufferFailure(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldCreate := native.MaaImageBufferCreate
-	defer func() { native.MaaImageBufferCreate = oldCreate }()
-	native.MaaImageBufferCreate = func() uintptr { return 0 }
+	replaceNativeForTest(t, &native.MaaImageBufferCreate, func() uintptr { return 0 })
 
 	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
 	taskJob, err := tasker.PostRecognition(RecognitionTypeOCR, OCRParam{Expected: []string{"Hello"}}, img)
@@ -66,9 +64,7 @@ func TestTasker_PostAction_CreateRectBufferFailure(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldCreate := native.MaaRectCreate
-	defer func() { native.MaaRectCreate = oldCreate }()
-	native.MaaRectCreate = func() uintptr { return 0 }
+	replaceNativeForTest(t, &native.MaaRectCreate, func() uintptr { return 0 })
 
 	taskJob, err := tasker.PostAction(ActionTypeClick, DoNothingParam{}, Rect{1, 2, 3, 4}, nil)
 	require.Error(t, err)
@@ -82,9 +78,7 @@ func TestTasker_PostAction_SetRectFailure(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldSet := native.MaaRectSet
-	defer func() { native.MaaRectSet = oldSet }()
-	native.MaaRectSet = func(handle uintptr, x, y, w, h int32) bool { return false }
+	replaceNativeForTest(t, &native.MaaRectSet, func(handle uintptr, x, y, w, h int32) bool { return false })
 
 	taskJob, err := tasker.PostAction(ActionTypeClick, DoNothingParam{}, Rect{1, 2, 3, 4}, nil)
 	require.Error(t, err)
@@ -312,14 +306,12 @@ func TestTasker_GetNodeDetail_SkipsAbsentSubDetails(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetNodeDetail := native.MaaTaskerGetNodeDetail
-	defer func() { native.MaaTaskerGetNodeDetail = oldGetNodeDetail }()
-	native.MaaTaskerGetNodeDetail = func(_ uintptr, _ int64, _ uintptr, recId, actionId *int64, completed *bool) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetNodeDetail, func(_ uintptr, _ int64, _ uintptr, recId, actionId *int64, completed *bool) bool {
 		*recId = 0
 		*actionId = 0
 		*completed = true
 		return true
-	}
+	})
 
 	detail, err := tasker.GetNodeDetail(7)
 	require.NoError(t, err)
@@ -333,11 +325,9 @@ func TestTasker_GetNodeDetailNativeFailureIncludesNodeId(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetNodeDetail := native.MaaTaskerGetNodeDetail
-	defer func() { native.MaaTaskerGetNodeDetail = oldGetNodeDetail }()
-	native.MaaTaskerGetNodeDetail = func(_ uintptr, _ int64, _ uintptr, _ *int64, _ *int64, _ *bool) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetNodeDetail, func(_ uintptr, _ int64, _ uintptr, _ *int64, _ *int64, _ *bool) bool {
 		return false
-	}
+	})
 
 	_, err := tasker.GetNodeDetail(42)
 	require.Error(t, err)
@@ -348,11 +338,9 @@ func TestTasker_GetTaskDetailNativeFailureIncludesTaskId(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetTaskDetail := native.MaaTaskerGetTaskDetail
-	defer func() { native.MaaTaskerGetTaskDetail = oldGetTaskDetail }()
-	native.MaaTaskerGetTaskDetail = func(_ uintptr, _ int64, _ uintptr, _ uintptr, _ *uint64, _ *int32) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetTaskDetail, func(_ uintptr, _ int64, _ uintptr, _ uintptr, _ *uint64, _ *int32) bool {
 		return false
-	}
+	})
 
 	_, err := tasker.GetTaskDetail(7)
 	require.Error(t, err)
@@ -363,14 +351,12 @@ func TestTasker_GetRecognitionDetailParseFailureIncludesRecId(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetRecognitionDetail := native.MaaTaskerGetRecognitionDetail
-	defer func() { native.MaaTaskerGetRecognitionDetail = oldGetRecognitionDetail }()
-	native.MaaTaskerGetRecognitionDetail = func(_ uintptr, _ int64, _ uintptr, algorithm uintptr, _ *bool, _ uintptr, detailJson uintptr, _ uintptr, _ uintptr) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetRecognitionDetail, func(_ uintptr, _ int64, _ uintptr, algorithm uintptr, _ *bool, _ uintptr, detailJson uintptr, _ uintptr, _ uintptr) bool {
 		// "OCR" takes the non-combined parse path; the invalid JSON fails parsing.
 		buffer.NewStringBufferByHandle(algorithm).Set("OCR")
 		buffer.NewStringBufferByHandle(detailJson).Set("{invalid")
 		return true
-	}
+	})
 
 	_, err := tasker.GetRecognitionDetail(5)
 	require.Error(t, err)
@@ -381,13 +367,11 @@ func TestTasker_GetActionDetailParseFailureIncludesActionId(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetActionDetail := native.MaaTaskerGetActionDetail
-	defer func() { native.MaaTaskerGetActionDetail = oldGetActionDetail }()
-	native.MaaTaskerGetActionDetail = func(_ uintptr, _ int64, _ uintptr, action uintptr, _ uintptr, _ *bool, detailJson uintptr) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetActionDetail, func(_ uintptr, _ int64, _ uintptr, action uintptr, _ uintptr, _ *bool, detailJson uintptr) bool {
 		buffer.NewStringBufferByHandle(action).Set("Click")
 		buffer.NewStringBufferByHandle(detailJson).Set("{invalid")
 		return true
-	}
+	})
 
 	_, err := tasker.GetActionDetail(9)
 	require.Error(t, err)
@@ -398,21 +382,15 @@ func TestTasker_GetNodeDetailNestedFailureIncludesBothIds(t *testing.T) {
 	tasker := createTasker(t)
 	defer tasker.Destroy()
 
-	oldGetNodeDetail := native.MaaTaskerGetNodeDetail
-	oldGetRecognitionDetail := native.MaaTaskerGetRecognitionDetail
-	defer func() {
-		native.MaaTaskerGetNodeDetail = oldGetNodeDetail
-		native.MaaTaskerGetRecognitionDetail = oldGetRecognitionDetail
-	}()
-	native.MaaTaskerGetNodeDetail = func(_ uintptr, _ int64, _ uintptr, recId, actionId *int64, completed *bool) bool {
+	replaceNativeForTest(t, &native.MaaTaskerGetNodeDetail, func(_ uintptr, _ int64, _ uintptr, recId, actionId *int64, completed *bool) bool {
 		*recId = 77
 		*actionId = 0
 		*completed = true
 		return true
-	}
-	native.MaaTaskerGetRecognitionDetail = func(_ uintptr, _ int64, _ uintptr, _ uintptr, _ *bool, _ uintptr, _ uintptr, _ uintptr, _ uintptr) bool {
+	})
+	replaceNativeForTest(t, &native.MaaTaskerGetRecognitionDetail, func(_ uintptr, _ int64, _ uintptr, _ uintptr, _ *bool, _ uintptr, _ uintptr, _ uintptr, _ uintptr) bool {
 		return false
-	}
+	})
 
 	_, err := tasker.GetNodeDetail(42)
 	require.Error(t, err)

@@ -366,33 +366,28 @@ func TestDirectHitParam_NativeROIOffsetInheritance(t *testing.T) {
 	const initial = `{"DirectHitOffset":{"recognition":{"type":"DirectHit","param":{"roi":[10,20,30,40],"roi_offset":[1,2,3,4]}}}}`
 	require.NoError(t, res.OverridePipeline(initial))
 
-	for _, tc := range []struct {
-		name   string
-		offset *Rect
-		want   Rect
-	}{
+	runTrinaryInheritance(t, []trinaryStep[Rect]{
 		{name: "inherit nonzero", want: Rect{1, 2, 3, 4}},
-		{name: "clear", offset: &Rect{}, want: Rect{}},
+		{name: "clear", value: &Rect{}, want: Rect{}},
 		{name: "inherit zero", want: Rect{}},
-		{name: "set nonzero", offset: &Rect{5, 6, 7, 8}, want: Rect{5, 6, 7, 8}},
+		{name: "set nonzero", value: &Rect{5, 6, 7, 8}, want: Rect{5, 6, 7, 8}},
 		{name: "inherit new offset", want: Rect{5, 6, 7, 8}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			recognition := RecDirectHit()
-			recognition.Param.(*DirectHitParam).ROIOffset = tc.offset
-			require.NoError(t, res.OverridePipeline(map[string]*Node{
-				name: NewNode(name).SetRecognition(recognition),
-			}))
-			node, err := res.GetNode(name)
-			require.NoError(t, err)
-			param := node.Recognition.Param.(*DirectHitParam)
-			require.NotNil(t, param.ROIOffset)
-			require.Equal(t, tc.want, *param.ROIOffset)
-			roi, err := param.ROI.AsRect()
-			require.NoError(t, err)
-			require.Equal(t, Rect{10, 20, 30, 40}, roi)
-		})
-	}
+	}, func(offset *Rect) {
+		recognition := RecDirectHit()
+		recognition.Param.(*DirectHitParam).ROIOffset = offset
+		require.NoError(t, res.OverridePipeline(map[string]*Node{
+			name: NewNode(name).SetRecognition(recognition),
+		}))
+	}, func(t *testing.T) Rect {
+		node, err := res.GetNode(name)
+		require.NoError(t, err)
+		param := node.Recognition.Param.(*DirectHitParam)
+		require.NotNil(t, param.ROIOffset)
+		roi, err := param.ROI.AsRect()
+		require.NoError(t, err)
+		require.Equal(t, Rect{10, 20, 30, 40}, roi)
+		return *param.ROIOffset
+	})
 }
 
 func TestClassSelectors_JSON(t *testing.T) {

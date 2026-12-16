@@ -110,9 +110,9 @@ func setOptionKeys(calls []setOptionCall) []native.MaaCtrlOption {
 // in parallel.
 func installSetOptionRecorder(t *testing.T, failKey native.MaaCtrlOption) (*[]setOptionCall, func()) {
 	t.Helper()
-	old := native.MaaControllerSetOption
+	original := native.MaaControllerSetOption
 	calls := make([]setOptionCall, 0, 4)
-	native.MaaControllerSetOption = func(ctrl uintptr, key native.MaaCtrlOption, value unsafe.Pointer, valSize uint64) bool {
+	restore := replaceNativeForTest(t, &native.MaaControllerSetOption, func(ctrl uintptr, key native.MaaCtrlOption, value unsafe.Pointer, valSize uint64) bool {
 		call := setOptionCall{key: key}
 		if key == native.MaaCtrlOption_ScreenshotUseRawSize {
 			if *(*bool)(value) {
@@ -130,16 +130,8 @@ func installSetOptionRecorder(t *testing.T, failKey native.MaaCtrlOption) (*[]se
 		if key == failKey {
 			return false
 		}
-		return old(ctrl, key, value, valSize)
-	}
-	restored := false
-	restore := func() {
-		if !restored {
-			native.MaaControllerSetOption = old
-			restored = true
-		}
-	}
-	t.Cleanup(restore)
+		return original(ctrl, key, value, valSize)
+	})
 	return &calls, restore
 }
 

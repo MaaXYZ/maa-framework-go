@@ -104,374 +104,6 @@ func TestJob_Wait(t *testing.T) {
 	})
 }
 
-func TestJob_Invalid(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: true,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Invalid()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Pending(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: true,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Pending()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Running(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: true,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Running()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Success(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: true,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Success()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Failure(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: true,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Failure()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Done(t *testing.T) {
-	testCases := []struct {
-		name       string
-		id         int64
-		statusFunc func(id int64) Status
-		expect     bool
-	}{
-		{
-			name: "IsStatusInvalid",
-			id:   1,
-			statusFunc: func(id int64) Status {
-				return StatusInvalid
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusPending",
-			id:   2,
-			statusFunc: func(id int64) Status {
-				return StatusPending
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusRunning",
-			id:   3,
-			statusFunc: func(id int64) Status {
-				return StatusRunning
-			},
-			expect: false,
-		},
-		{
-			name: "IsStatusSuccess",
-			id:   4,
-			statusFunc: func(id int64) Status {
-				return StatusSuccess
-			},
-			expect: true,
-		},
-		{
-			name: "IsStatusFailure",
-			id:   5,
-			statusFunc: func(id int64) Status {
-				return StatusFailure
-			},
-			expect: true,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(tc.id, tc.statusFunc, nil)
-			got := job.Done()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestJob_Cancelled(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{"Invalid", StatusInvalid, false},
-		{"Pending", StatusPending, false},
-		{"Running", StatusRunning, false},
-		{"Success", StatusSuccess, false},
-		{"Failure", StatusFailure, false},
-		{"Cancelled", StatusCancelled, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			job := newJob(1, func(int64) Status { return tc.status }, nil)
-			require.Equal(t, tc.expect, job.Cancelled())
-		})
-	}
-}
-
 // TaskJob tests
 
 func TestTaskJob_ID(t *testing.T) {
@@ -572,151 +204,6 @@ func TestTaskJob_Wait(t *testing.T) {
 		require.True(t, waitCalled, "waitFunc should be called when no error exists")
 		require.Same(t, job, result, "Wait should return the same TaskJob instance")
 	})
-}
-
-func TestTaskJob_Invalid(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.False(t, job.Invalid(), "Invalid should return false when error exists (status is Failure)")
-	})
-
-	t.Run("NoError_StatusInvalid", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusInvalid }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Invalid())
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Invalid())
-	})
-}
-
-func TestTaskJob_Pending(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.False(t, job.Pending(), "Pending should return false when error exists")
-	})
-
-	t.Run("NoError_StatusPending", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusPending }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Pending())
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Pending())
-	})
-}
-
-func TestTaskJob_Running(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.False(t, job.Running(), "Running should return false when error exists")
-	})
-
-	t.Run("NoError_StatusRunning", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusRunning }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Running())
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Running())
-	})
-}
-
-func TestTaskJob_Success(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.False(t, job.Success(), "Success should return false when error exists")
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Success())
-	})
-
-	t.Run("NoError_StatusFailure", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusFailure }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Success())
-	})
-}
-
-func TestTaskJob_Failure(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.True(t, job.Failure(), "Failure should return true when error exists")
-	})
-
-	t.Run("NoError_StatusFailure", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusFailure }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Failure())
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Failure())
-	})
-}
-
-func TestTaskJob_Done(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.True(t, job.Done(), "Done should return true when error exists (status is Failure)")
-	})
-
-	t.Run("NoError_StatusSuccess", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusSuccess }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Done())
-	})
-
-	t.Run("NoError_StatusFailure", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusFailure }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.True(t, job.Done())
-	})
-
-	t.Run("NoError_StatusPending", func(t *testing.T) {
-		statusFunc := func(id int64) Status { return StatusPending }
-		job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-		require.False(t, job.Done())
-	})
-}
-
-func TestTaskJob_Cancelled(t *testing.T) {
-	t.Run("WithError", func(t *testing.T) {
-		job := newTaskJob(0, nil, nil, nil, nil, errors.New("test error"))
-		require.False(t, job.Cancelled(), "a submission error reports StatusFailure, not cancellation")
-	})
-
-	for _, tc := range []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{"Pending", StatusPending, false},
-		{"Running", StatusRunning, false},
-		{"Success", StatusSuccess, false},
-		{"Failure", StatusFailure, false},
-		{"Cancelled", StatusCancelled, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			statusFunc := func(int64) Status { return tc.status }
-			job := newTaskJob(1, statusFunc, nil, nil, nil, nil)
-			require.Equal(t, tc.expect, job.Cancelled())
-		})
-	}
 }
 
 func TestTaskJob_GetDetail(t *testing.T) {
@@ -1303,257 +790,6 @@ func TestJob_FailedConcurrent(t *testing.T) {
 	})
 }
 
-func TestStatus_Invalid(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: true,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: false,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: false,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: false,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Invalid()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestStatus_Pending(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: false,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: true,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: false,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: false,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Pending()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestStatus_Running(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: false,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: false,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: true,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: false,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Running()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestStatus_Success(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: false,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: false,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: false,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: true,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: false,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Success()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestStatus_Failed(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: false,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: false,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: false,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: false,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: true,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Failure()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
-func TestStatus_Done(t *testing.T) {
-	testCases := []struct {
-		name   string
-		status Status
-		expect bool
-	}{
-		{
-			name:   "IsStatusInvalid",
-			status: StatusInvalid,
-			expect: false,
-		},
-		{
-			name:   "IsStatusPending",
-			status: StatusPending,
-			expect: false,
-		},
-		{
-			name:   "IsStatusRunning",
-			status: StatusRunning,
-			expect: false,
-		},
-		{
-			name:   "IsStatusSuccess",
-			status: StatusSuccess,
-			expect: true,
-		},
-		{
-			name:   "IsStatusFailed",
-			status: StatusFailure,
-			expect: true,
-		},
-		{
-			name:   "IsStatusCancelled",
-			status: StatusCancelled,
-			expect: true,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := tc.status.Done()
-			require.Equal(t, tc.expect, got)
-		})
-	}
-}
-
 func TestStatus_String(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -1610,4 +846,91 @@ func TestStatus_String(t *testing.T) {
 		require.False(t, unknown.Invalid())
 		require.False(t, unknown.Done())
 	})
+}
+
+func requireStatusPredicates(t *testing.T, status Status, invalid, pending, running, success, failure, done, cancelled bool) {
+	t.Helper()
+	require.Equal(t, invalid, status.Invalid(), "Invalid")
+	require.Equal(t, pending, status.Pending(), "Pending")
+	require.Equal(t, running, status.Running(), "Running")
+	require.Equal(t, success, status.Success(), "Success")
+	require.Equal(t, failure, status.Failure(), "Failure")
+	require.Equal(t, done, status.Done(), "Done")
+	require.Equal(t, cancelled, status.Cancelled(), "Cancelled")
+}
+
+func TestJob_StatusPredicates(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status Status
+		want   [7]bool // Invalid, Pending, Running, Success, Failure, Done, Cancelled
+	}{
+		{"Invalid", StatusInvalid, [7]bool{true, false, false, false, false, false, false}},
+		{"Pending", StatusPending, [7]bool{false, true, false, false, false, false, false}},
+		{"Running", StatusRunning, [7]bool{false, false, true, false, false, false, false}},
+		{"Success", StatusSuccess, [7]bool{false, false, false, true, false, true, false}},
+		{"Failure", StatusFailure, [7]bool{false, false, false, false, true, true, false}},
+		{"Cancelled", StatusCancelled, [7]bool{false, false, false, false, false, true, true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job := newJob(1, func(int64) Status { return tc.status }, nil)
+			requireStatusPredicates(t, job.Status(), tc.want[0], tc.want[1], tc.want[2], tc.want[3], tc.want[4], tc.want[5], tc.want[6])
+			require.Equal(t, tc.want[0], job.Invalid())
+			require.Equal(t, tc.want[1], job.Pending())
+			require.Equal(t, tc.want[2], job.Running())
+			require.Equal(t, tc.want[3], job.Success())
+			require.Equal(t, tc.want[4], job.Failure())
+			require.Equal(t, tc.want[5], job.Done())
+			require.Equal(t, tc.want[6], job.Cancelled())
+		})
+	}
+}
+
+func TestTaskJob_StatusPredicates(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status Status
+		err    error
+		want   [7]bool
+	}{
+		{"Invalid", StatusInvalid, nil, [7]bool{true, false, false, false, false, false, false}},
+		{"Pending", StatusPending, nil, [7]bool{false, true, false, false, false, false, false}},
+		{"Running", StatusRunning, nil, [7]bool{false, false, true, false, false, false, false}},
+		{"Success", StatusSuccess, nil, [7]bool{false, false, false, true, false, true, false}},
+		{"Failure", StatusFailure, nil, [7]bool{false, false, false, false, true, true, false}},
+		{"Cancelled", StatusCancelled, nil, [7]bool{false, false, false, false, false, true, true}},
+		{"WithError", StatusFailure, errors.New("failed to post"), [7]bool{false, false, false, false, true, true, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job := newTaskJob(1, func(int64) Status { return tc.status }, nil, nil, nil, tc.err)
+			requireStatusPredicates(t, job.Status(), tc.want[0], tc.want[1], tc.want[2], tc.want[3], tc.want[4], tc.want[5], tc.want[6])
+			require.Equal(t, tc.want[0], job.Invalid())
+			require.Equal(t, tc.want[1], job.Pending())
+			require.Equal(t, tc.want[2], job.Running())
+			require.Equal(t, tc.want[3], job.Success())
+			require.Equal(t, tc.want[4], job.Failure())
+			require.Equal(t, tc.want[5], job.Done())
+			require.Equal(t, tc.want[6], job.Cancelled())
+		})
+	}
+}
+
+func TestStatus_Predicates(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status Status
+		want   [7]bool
+	}{
+		{"Invalid", StatusInvalid, [7]bool{true, false, false, false, false, false, false}},
+		{"Pending", StatusPending, [7]bool{false, true, false, false, false, false, false}},
+		{"Running", StatusRunning, [7]bool{false, false, true, false, false, false, false}},
+		{"Success", StatusSuccess, [7]bool{false, false, false, true, false, true, false}},
+		{"Failure", StatusFailure, [7]bool{false, false, false, false, true, true, false}},
+		{"Cancelled", StatusCancelled, [7]bool{false, false, false, false, false, true, true}},
+		{"Unknown", Status(9999), [7]bool{false, false, false, false, false, false, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requireStatusPredicates(t, tc.status, tc.want[0], tc.want[1], tc.want[2], tc.want[3], tc.want[4], tc.want[5], tc.want[6])
+		})
+	}
 }

@@ -133,11 +133,10 @@ func runLifecycleHelper(t *testing.T) {
 
 	// A running Agent Server also blocks Release until it is shut down. The
 	// native start/join/shutdown calls are stubbed so the child stays isolated.
-	oldStartUp, oldJoin, oldShutDown := native.MaaAgentServerStartUp, native.MaaAgentServerJoin, native.MaaAgentServerShutDown
 	joinCalls := 0
-	native.MaaAgentServerStartUp = func(string) bool { return true }
-	native.MaaAgentServerJoin = func() { joinCalls++ }
-	native.MaaAgentServerShutDown = func() {}
+	restoreStartUp := replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool { return true })
+	restoreJoin := replaceNativeForTest(t, &native.MaaAgentServerJoin, func() { joinCalls++ })
+	restoreShutDown := replaceNativeForTest(t, &native.MaaAgentServerShutDown, func() {})
 
 	require.NoError(t, AgentServerStartUp("lifecycle-test"))
 	require.ErrorIs(t, Release(), ErrLibraryInUse)
@@ -153,9 +152,9 @@ func runLifecycleHelper(t *testing.T) {
 	// An explicit ShutDown is required before Release can unload.
 	AgentServerShutDown()
 	// Restore the real symbols while the libraries are still loaded.
-	native.MaaAgentServerStartUp = oldStartUp
-	native.MaaAgentServerJoin = oldJoin
-	native.MaaAgentServerShutDown = oldShutDown
+	restoreStartUp()
+	restoreJoin()
+	restoreShutDown()
 
 	require.NoError(t, Release())
 	require.False(t, IsInited())
@@ -169,15 +168,14 @@ func runLifecycleHelper(t *testing.T) {
 	require.ErrorIs(t, AgentServerStartUp("after-init"), ErrClosed)
 	require.ErrorIs(t, AgentServerRegisterCustomAction("after-init", nil), ErrClosed)
 	shutdownErr := errors.New("injected shutdown failure")
-	actualShutdown := shutdownNativeLibraries
-	shutdownNativeLibraries = func() error { return shutdownErr }
+	restoreShutdown := replaceNativeForTest(t, &shutdownNativeLibraries, func() error { return shutdownErr })
 	require.ErrorIs(t, Release(), shutdownErr)
 	require.False(t, IsInited())
 	require.ErrorIs(t, AgentServerStartUp("after-failed-release"), ErrClosed)
 
 	// Release still retries cleanup even when the package is no longer marked
 	// initialized. The injected failure left the real libraries open.
-	shutdownNativeLibraries = actualShutdown
+	restoreShutdown()
 	require.NoError(t, Release())
 	require.False(t, IsInited())
 	require.Zero(t, liveNativeObjects.Load())
@@ -195,25 +193,17 @@ func runLifecycleDetachHelper(t *testing.T) {
 
 	// Stub the native symbols: a real detached ShutDown must never run here
 	// because the native API cannot join the detached thread.
-	oldStartUp, oldDetach, oldShutDown := native.MaaAgentServerStartUp, native.MaaAgentServerDetach, native.MaaAgentServerShutDown
-	native.MaaAgentServerStartUp = func(string) bool { return true }
-	native.MaaAgentServerDetach = func() {}
-	native.MaaAgentServerShutDown = func() {}
-	defer func() {
-		native.MaaAgentServerStartUp = oldStartUp
-		native.MaaAgentServerDetach = oldDetach
-		native.MaaAgentServerShutDown = oldShutDown
-	}()
+	replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool { return true })
+	replaceNativeForTest(t, &native.MaaAgentServerDetach, func() {})
+	replaceNativeForTest(t, &native.MaaAgentServerShutDown, func() {})
 
 	// Intercept library unloading so a broken guard cannot dlclose code that a
 	// detached native thread may still be executing.
 	unloadAttempted := false
-	actualShutdown := shutdownNativeLibraries
-	shutdownNativeLibraries = func() error {
+	replaceNativeForTest(t, &shutdownNativeLibraries, func() error {
 		unloadAttempted = true
 		return nil
-	}
-	defer func() { shutdownNativeLibraries = actualShutdown }()
+	})
 
 	require.NoError(t, AgentServerStartUp("lifecycle-detach-test"))
 	AgentServerDetach()

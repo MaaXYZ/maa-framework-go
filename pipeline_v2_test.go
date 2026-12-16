@@ -156,34 +156,29 @@ func TestPipelineV2NativePressureRoundTrip(t *testing.T) {
 			res := createResource(t)
 			t.Cleanup(func() { require.NoError(t, res.Destroy()) })
 
-			steps := []struct {
-				name     string
-				pressure *int
-				want     int
-			}{
-				{name: "default", pressure: nil, want: 1},
-				{name: "explicit zero", pressure: intPointer(0), want: 0},
-				{name: "inherit zero", pressure: nil, want: 0},
-				{name: "explicit nonzero", pressure: intPointer(37), want: 37},
-				{name: "inherit nonzero", pressure: nil, want: 37},
+			steps := []trinaryStep[int]{
+				{name: "default", value: nil, want: 1},
+				{name: "explicit zero", value: intPointer(0), want: 0},
+				{name: "inherit zero", value: nil, want: 0},
+				{name: "explicit nonzero", value: intPointer(37), want: 37},
+				{name: "inherit nonzero", value: nil, want: 37},
 			}
-			for _, step := range steps {
-				t.Run(step.name, func(t *testing.T) {
-					require.NoError(t, res.OverridePipeline(map[string]*Node{
-						"Pressure": NewNode("Pressure").SetAction(tc.build(step.pressure)),
-					}))
-					node, err := res.GetNode("Pressure")
-					require.NoError(t, err)
-					require.NotNil(t, node.Action)
-					pressure := tc.get(node.Action.Param)
-					require.NotNil(t, pressure)
-					want := step.want
-					if tc.inheritUsesDefault && step.pressure == nil && step.name != "default" {
-						want = 1
-					}
-					require.Equal(t, want, *pressure)
-				})
+			if tc.inheritUsesDefault {
+				steps[2].want = 1
+				steps[4].want = 1
 			}
+			runTrinaryInheritance(t, steps, func(pressure *int) {
+				require.NoError(t, res.OverridePipeline(map[string]*Node{
+					"Pressure": NewNode("Pressure").SetAction(tc.build(pressure)),
+				}))
+			}, func(t *testing.T) int {
+				node, err := res.GetNode("Pressure")
+				require.NoError(t, err)
+				require.NotNil(t, node.Action)
+				pressure := tc.get(node.Action.Param)
+				require.NotNil(t, pressure)
+				return *pressure
+			})
 		})
 	}
 }
@@ -192,37 +187,31 @@ func TestPipelineV2NativeShellTimeoutRoundTrip(t *testing.T) {
 	res := createResource(t)
 	t.Cleanup(func() { require.NoError(t, res.Destroy()) })
 
-	steps := []struct {
-		name    string
-		timeout *time.Duration
-		want    time.Duration
-	}{
-		{name: "default", timeout: nil, want: 20 * time.Second},
-		{name: "explicit zero", timeout: durationPointer(0), want: 0},
-		{name: "inherit zero", timeout: nil, want: 0},
-		{name: "explicit finite", timeout: durationPointer(1500 * time.Millisecond), want: 1500 * time.Millisecond},
-		{name: "inherit finite", timeout: nil, want: 1500 * time.Millisecond},
-		{name: "infinite", timeout: durationPointer(-time.Millisecond), want: -time.Millisecond},
-	}
-	for _, step := range steps {
-		t.Run(step.name, func(t *testing.T) {
-			require.NoError(t, res.OverridePipeline(map[string]*Node{
-				"ShellTimeout": NewNode("ShellTimeout").SetAction(&Action{
-					Type: ActionTypeShell,
-					Param: &ShellParam{
-						Cmd:          "echo pipeline-v2",
-						ShellTimeout: step.timeout,
-					},
-				}),
-			}))
-			node, err := res.GetNode("ShellTimeout")
-			require.NoError(t, err)
-			param, ok := node.Action.Param.(*ShellParam)
-			require.True(t, ok)
-			require.NotNil(t, param.ShellTimeout)
-			require.Equal(t, step.want, *param.ShellTimeout)
-		})
-	}
+	runTrinaryInheritance(t, []trinaryStep[time.Duration]{
+		{name: "default", value: nil, want: 20 * time.Second},
+		{name: "explicit zero", value: durationPointer(0), want: 0},
+		{name: "inherit zero", value: nil, want: 0},
+		{name: "explicit finite", value: durationPointer(1500 * time.Millisecond), want: 1500 * time.Millisecond},
+		{name: "inherit finite", value: nil, want: 1500 * time.Millisecond},
+		{name: "infinite", value: durationPointer(-time.Millisecond), want: -time.Millisecond},
+	}, func(timeout *time.Duration) {
+		require.NoError(t, res.OverridePipeline(map[string]*Node{
+			"ShellTimeout": NewNode("ShellTimeout").SetAction(&Action{
+				Type: ActionTypeShell,
+				Param: &ShellParam{
+					Cmd:          "echo pipeline-v2",
+					ShellTimeout: timeout,
+				},
+			}),
+		}))
+	}, func(t *testing.T) time.Duration {
+		node, err := res.GetNode("ShellTimeout")
+		require.NoError(t, err)
+		param, ok := node.Action.Param.(*ShellParam)
+		require.True(t, ok)
+		require.NotNil(t, param.ShellTimeout)
+		return *param.ShellTimeout
+	})
 }
 
 func TestPipelineV2NativeAndOrInlineRoundTrip(t *testing.T) {

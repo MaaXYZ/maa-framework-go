@@ -401,26 +401,17 @@ func TestTasker_DestroyRejectsPendingJobDuringCallbackSetup(t *testing.T) {
 	tasker, err := NewTasker()
 	require.NoError(t, err)
 
-	oldPost := native.MaaTaskerPostTask
-	oldStatus := native.MaaTaskerStatus
-	oldGetTasker := native.MaaContextGetTasker
-	defer func() {
-		native.MaaTaskerPostTask = oldPost
-		native.MaaTaskerStatus = oldStatus
-		native.MaaContextGetTasker = oldGetTasker
-	}()
-
 	var status atomic.Int32
 	status.Store(int32(StatusRunning))
-	native.MaaTaskerPostTask = func(uintptr, string, string) int64 { return 42 }
-	native.MaaTaskerStatus = func(uintptr, int64) int32 { return status.Load() }
 	lookupStarted := make(chan struct{})
 	finishLookup := make(chan struct{})
-	native.MaaContextGetTasker = func(uintptr) uintptr {
+	replaceNativeForTest(t, &native.MaaTaskerPostTask, func(uintptr, string, string) int64 { return 42 })
+	replaceNativeForTest(t, &native.MaaTaskerStatus, func(uintptr, int64) int32 { return status.Load() })
+	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr {
 		close(lookupStarted)
 		<-finishLookup
 		return tasker.handle
-	}
+	})
 
 	job, err := tasker.PostTask("entry")
 	require.NoError(t, err)
@@ -447,16 +438,10 @@ func TestTasker_DestroyRejectsPendingJobDuringCallbackSetup(t *testing.T) {
 func TestResource_DestroyRejectsPendingJob(t *testing.T) {
 	res, err := NewResource()
 	require.NoError(t, err)
-	oldPost := native.MaaResourcePostBundle
-	oldStatus := native.MaaResourceStatus
-	defer func() {
-		native.MaaResourcePostBundle = oldPost
-		native.MaaResourceStatus = oldStatus
-	}()
 	var status atomic.Int32
 	status.Store(int32(StatusPending))
-	native.MaaResourcePostBundle = func(uintptr, string) int64 { return 43 }
-	native.MaaResourceStatus = func(uintptr, int64) int32 { return status.Load() }
+	replaceNativeForTest(t, &native.MaaResourcePostBundle, func(uintptr, string) int64 { return 43 })
+	replaceNativeForTest(t, &native.MaaResourceStatus, func(uintptr, int64) int32 { return status.Load() })
 
 	job, err := res.PostBundle("unused")
 	require.NoError(t, err)
@@ -471,16 +456,10 @@ func TestResource_DestroyRejectsPendingJob(t *testing.T) {
 func TestController_DestroyRejectsRunningJob(t *testing.T) {
 	ctrl, err := NewBlankController()
 	require.NoError(t, err)
-	oldPost := native.MaaControllerPostConnection
-	oldStatus := native.MaaControllerStatus
-	defer func() {
-		native.MaaControllerPostConnection = oldPost
-		native.MaaControllerStatus = oldStatus
-	}()
 	var status atomic.Int32
 	status.Store(int32(StatusRunning))
-	native.MaaControllerPostConnection = func(uintptr) int64 { return 44 }
-	native.MaaControllerStatus = func(uintptr, int64) int32 { return status.Load() }
+	replaceNativeForTest(t, &native.MaaControllerPostConnection, func(uintptr) int64 { return 44 })
+	replaceNativeForTest(t, &native.MaaControllerStatus, func(uintptr, int64) int32 { return status.Load() })
 
 	job, err := ctrl.PostConnect()
 	require.NoError(t, err)
@@ -497,9 +476,7 @@ func TestCallbackContext_RejectsClosedTaskerDuringSetup(t *testing.T) {
 	taskerStates.Store(uintptr(45), state)
 	defer taskerStates.Delete(uintptr(45))
 	require.NoError(t, state.close())
-	oldGetTasker := native.MaaContextGetTasker
-	native.MaaContextGetTasker = func(uintptr) uintptr { return 45 }
-	defer func() { native.MaaContextGetTasker = oldGetTasker }()
+	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr { return 45 })
 
 	require.Nil(t, newCallbackContext(123))
 }
@@ -511,9 +488,7 @@ func TestCustomAction_NilTaskerDoesNotPanic(t *testing.T) {
 	}))
 	require.NoError(t, err)
 	defer unregisterCustomAction(id)
-	oldGetTasker := native.MaaContextGetTasker
-	native.MaaContextGetTasker = func(uintptr) uintptr { return 0 }
-	defer func() { native.MaaContextGetTasker = oldGetTasker }()
+	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr { return 0 })
 
 	defer func() {
 		if recovered := recover(); recovered != nil {

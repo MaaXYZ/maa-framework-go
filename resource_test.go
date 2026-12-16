@@ -382,9 +382,7 @@ func TestResource_PostBundleNativeInvalidID(t *testing.T) {
 	res := createResource(t)
 	defer res.Destroy()
 
-	oldPost := native.MaaResourcePostBundle
-	native.MaaResourcePostBundle = func(uintptr, string) int64 { return 0 }
-	defer func() { native.MaaResourcePostBundle = oldPost }()
+	replaceNativeForTest(t, &native.MaaResourcePostBundle, func(uintptr, string) int64 { return 0 })
 
 	job, err := res.PostBundle("whatever")
 	require.Error(t, err)
@@ -398,9 +396,7 @@ func TestResource_PostPipelineNativeInvalidID(t *testing.T) {
 	res := createResource(t)
 	defer res.Destroy()
 
-	oldPost := native.MaaResourcePostPipeline
-	native.MaaResourcePostPipeline = func(uintptr, string) int64 { return 0 }
-	defer func() { native.MaaResourcePostPipeline = oldPost }()
+	replaceNativeForTest(t, &native.MaaResourcePostPipeline, func(uintptr, string) int64 { return 0 })
 
 	job, err := res.PostPipeline("whatever")
 	require.Error(t, err)
@@ -713,9 +709,7 @@ func TestResource_PostOcrModelNativeInvalidID(t *testing.T) {
 	res := createResource(t)
 	defer res.Destroy()
 
-	oldPost := native.MaaResourcePostOcrModel
-	native.MaaResourcePostOcrModel = func(uintptr, string) int64 { return 0 }
-	defer func() { native.MaaResourcePostOcrModel = oldPost }()
+	replaceNativeForTest(t, &native.MaaResourcePostOcrModel, func(uintptr, string) int64 { return 0 })
 
 	job, err := res.PostOcrModel("whatever")
 	require.Error(t, err)
@@ -729,9 +723,7 @@ func TestResource_PostImageNativeInvalidID(t *testing.T) {
 	res := createResource(t)
 	defer res.Destroy()
 
-	oldPost := native.MaaResourcePostImage
-	native.MaaResourcePostImage = func(uintptr, string) int64 { return 0 }
-	defer func() { native.MaaResourcePostImage = oldPost }()
+	replaceNativeForTest(t, &native.MaaResourcePostImage, func(uintptr, string) int64 { return 0 })
 
 	job, err := res.PostImage("whatever")
 	require.Error(t, err)

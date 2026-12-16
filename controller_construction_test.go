@@ -26,19 +26,19 @@ func TestNewIOSController_ValidationAndNativeFailure(t *testing.T) {
 		return 0
 	})
 	for _, udid := range []string{"", "device\x00suffix"} {
-		ctrl, err := NewIOSController(udid, ios.ScreencapDefault, ios.ConnectionAuto, "")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		requireControllerRejectedBeforeNative(t, &calls, func() (*Controller, error) {
+			return NewIOSController(udid, ios.ScreencapDefault, ios.ConnectionAuto, "")
+		})
 	}
-	ctrl, err := NewIOSController("device-udid", ios.ScreencapDefault, ios.ConnectionAuto, "{}\x00ignored")
-	require.Error(t, err)
-	require.Nil(t, ctrl)
+	requireControllerRejectedBeforeNative(t, &calls, func() (*Controller, error) {
+		return NewIOSController("device-udid", ios.ScreencapDefault, ios.ConnectionAuto, "{}\x00ignored")
+	})
 	require.Zero(t, calls)
 
 	before := liveNativeObjects.Load()
-	ctrl, err = NewIOSController("device-udid", ios.ScreencapDefault, ios.ConnectionWiFi, `{"wifi_address":"192.0.2.1"}`)
-	require.Error(t, err)
-	require.Nil(t, ctrl)
+	requireControllerCreateFailure(t, func() (*Controller, error) {
+		return NewIOSController("device-udid", ios.ScreencapDefault, ios.ConnectionWiFi, `{"wifi_address":"192.0.2.1"}`)
+	})
 	require.Equal(t, 1, calls)
 	require.Equal(t, before, liveNativeObjects.Load())
 }
@@ -58,15 +58,12 @@ func TestNewIOSController_OwnedLifecycle(t *testing.T) {
 	ctrl, err := NewIOSController("device", ios.ScreencapScreenshotService, ios.ConnectionUSB, "")
 	require.NoError(t, err)
 	require.True(t, ctrl.owned)
-	require.Equal(t, before+1, liveNativeObjects.Load())
+	requireOwnedControllerCreated(t, ctrl, before)
 	store.CtrlStore.Update(handle, func(value *store.CtrlStoreValue) { require.NotNil(t, value.SinkIDToEventCallbackID) })
 	state, ok := controllerStates.Load(handle)
 	require.True(t, ok)
 	require.Same(t, ctrl.state, state)
-	require.NoError(t, ctrl.Destroy())
-	require.NoError(t, ctrl.Destroy())
-	require.Equal(t, 1, destroyed)
-	require.Equal(t, before, liveNativeObjects.Load())
+	requireOwnedControllerDestroyed(t, ctrl, before, func() int { return destroyed })
 	_, ok = controllerStates.Load(handle)
 	require.False(t, ok)
 }
@@ -75,13 +72,9 @@ func TestNewIOSController_RealNativeLifecycle(t *testing.T) {
 	before := liveNativeObjects.Load()
 	ctrl, err := NewIOSController("go-binding-test-device", ios.ScreencapScreenshotService, ios.ConnectionAuto, "{}")
 	require.NoError(t, err)
-	require.NotNil(t, ctrl)
-	t.Cleanup(func() { require.NoError(t, ctrl.Destroy()) })
+	requireOwnedControllerCreated(t, ctrl, before)
 	require.False(t, ctrl.Connected(), "construction must not connect to a device")
-	require.Equal(t, before+1, liveNativeObjects.Load())
-	require.NoError(t, ctrl.Destroy())
-	require.NoError(t, ctrl.Destroy())
-	require.Equal(t, before, liveNativeObjects.Load())
+	requireOwnedControllerDestroyed(t, ctrl, before, nil)
 }
 
 const windowsIPCLaunchCommand = `"C:\Program Files\Example\Example.exe" --windowed`
@@ -110,10 +103,9 @@ func TestNewIPCController_NativeLifecycle(t *testing.T) {
 	before := liveNativeObjects.Load()
 	ctrl, err := NewIPCController(`{"endpoint":"tcp://127.0.0.1:1","token":"must-not-be-logged"}`)
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, ctrl.Destroy()) })
-	require.Empty(t, connectHandles, "construction must not submit a connection job, even if submission would fail")
-	require.Equal(t, before+1, liveNativeObjects.Load())
+	requireOwnedControllerCreated(t, ctrl, before)
 	require.False(t, ctrl.Connected())
+	require.Empty(t, connectHandles, "construction must not submit a connection job, even if submission would fail")
 	info, err := ctrl.GetInfo()
 	require.NoError(t, err)
 	require.NotContains(t, info, "must-not-be-logged")
@@ -121,9 +113,7 @@ func TestNewIPCController_NativeLifecycle(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, job.Wait().Failure())
 	require.Equal(t, []uintptr{ctrl.handle}, connectHandles)
-	require.NoError(t, ctrl.Destroy())
-	require.NoError(t, ctrl.Destroy())
-	require.Equal(t, before, liveNativeObjects.Load())
+	requireOwnedControllerDestroyed(t, ctrl, before, nil)
 }
 
 func TestIPCController_AppIntentFFIBoundary(t *testing.T) {
@@ -185,125 +175,91 @@ func TestNewMacOSController_GestureMethod(t *testing.T) {
 // reports an error and returns a nil controller.
 func TestNewControllers_NativeCreateFailure(t *testing.T) {
 	t.Run("Adb", func(t *testing.T) {
-		old := native.MaaAdbControllerCreate
-		native.MaaAdbControllerCreate = func(string, string, uint64, uint64, string, string) uintptr { return 0 }
-		defer func() { native.MaaAdbControllerCreate = old }()
-		ctrl, err := NewAdbController("adb", "127.0.0.1:5555", adb.ScreencapDefault, adb.InputDefault, "{}", "")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaAdbControllerCreate, func(string, string, uint64, uint64, string, string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) {
+			return NewAdbController("adb", "127.0.0.1:5555", adb.ScreencapDefault, adb.InputDefault, "{}", "")
+		})
 	})
 
 	t.Run("PlayCover", func(t *testing.T) {
-		old := native.MaaPlayCoverControllerCreate
-		native.MaaPlayCoverControllerCreate = func(string, string) uintptr { return 0 }
-		defer func() { native.MaaPlayCoverControllerCreate = old }()
-		ctrl, err := NewPlayCoverController("127.0.0.1:5555", "com.example.app")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaPlayCoverControllerCreate, func(string, string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewPlayCoverController("127.0.0.1:5555", "com.example.app") })
 	})
 
 	t.Run("Win32", func(t *testing.T) {
-		old := native.MaaWin32ControllerCreate
-		native.MaaWin32ControllerCreate = func(unsafe.Pointer, uint64, uint64, uint64) uintptr { return 0 }
-		defer func() { native.MaaWin32ControllerCreate = old }()
-		ctrl, err := NewWin32Controller(nil, win32.ScreencapForeground, win32.InputSeize, win32.InputSeize)
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaWin32ControllerCreate, func(unsafe.Pointer, uint64, uint64, uint64) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) {
+			return NewWin32Controller(nil, win32.ScreencapForeground, win32.InputSeize, win32.InputSeize)
+		})
 	})
 
 	t.Run("MacOS", func(t *testing.T) {
-		old := native.MaaMacOSControllerCreate
-		native.MaaMacOSControllerCreate = func(uint32, native.MaaMacOSScreencapMethod, native.MaaMacOSInputMethod) uintptr { return 0 }
-		defer func() { native.MaaMacOSControllerCreate = old }()
-		ctrl, err := NewMacOSController(0, macos.ScreencapScreenCaptureKit, macos.InputGlobalEvent)
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaMacOSControllerCreate, func(uint32, native.MaaMacOSScreencapMethod, native.MaaMacOSInputMethod) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) {
+			return NewMacOSController(0, macos.ScreencapScreenCaptureKit, macos.InputGlobalEvent)
+		})
 	})
 
 	t.Run("Gamepad", func(t *testing.T) {
-		old := native.MaaGamepadControllerCreate
-		native.MaaGamepadControllerCreate = func(unsafe.Pointer, native.MaaGamepadType, uint64) uintptr { return 0 }
-		defer func() { native.MaaGamepadControllerCreate = old }()
-		ctrl, err := NewGamepadController(nil, GamepadTypeXbox360, 0)
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaGamepadControllerCreate, func(unsafe.Pointer, native.MaaGamepadType, uint64) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewGamepadController(nil, GamepadTypeXbox360, 0) })
 	})
 
 	t.Run("AndroidNative", func(t *testing.T) {
-		old := native.MaaAndroidNativeControllerCreate
-		native.MaaAndroidNativeControllerCreate = func(string) uintptr { return 0 }
-		defer func() { native.MaaAndroidNativeControllerCreate = old }()
-		ctrl, err := NewAndroidNativeController("{}")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaAndroidNativeControllerCreate, func(string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewAndroidNativeController("{}") })
 	})
 
 	t.Run("HarmonyOS", func(t *testing.T) {
-		old := native.MaaHarmonyOSControllerCreate
-		native.MaaHarmonyOSControllerCreate = func(string, string, uint64, uint64, string, string) uintptr { return 0 }
-		defer func() { native.MaaHarmonyOSControllerCreate = old }()
-		ctrl, err := NewHarmonyOSController("hdc", "", harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaHarmonyOSControllerCreate, func(string, string, uint64, uint64, string, string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) {
+			return NewHarmonyOSController("hdc", "", harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
+		})
 	})
 
 	t.Run("IPC", func(t *testing.T) {
-		old := native.MaaIpcControllerCreate
-		native.MaaIpcControllerCreate = func(string) uintptr { return 0 }
-		defer func() { native.MaaIpcControllerCreate = old }()
-		ctrl, err := NewIPCController(`{"endpoint":"tcp://127.0.0.1:1","token":"test-token"}`)
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaIpcControllerCreate, func(string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) {
+			return NewIPCController(`{"endpoint":"tcp://127.0.0.1:1","token":"test-token"}`)
+		})
 	})
 
 	t.Run("Replay", func(t *testing.T) {
-		old := native.MaaReplayControllerCreate
-		native.MaaReplayControllerCreate = func(string) uintptr { return 0 }
-		defer func() { native.MaaReplayControllerCreate = old }()
-		ctrl, err := NewReplayController(t.TempDir() + "/replay.jsonl")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaReplayControllerCreate, func(string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewReplayController(t.TempDir() + "/replay.jsonl") })
 	})
 
 	t.Run("Record", func(t *testing.T) {
 		inner := createBlankController(t)
 		defer inner.Destroy()
-		old := native.MaaRecordControllerCreate
-		native.MaaRecordControllerCreate = func(uintptr, string) uintptr { return 0 }
-		defer func() { native.MaaRecordControllerCreate = old }()
-		ctrl, err := NewRecordController(inner, t.TempDir()+"/record.jsonl")
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		replaceNativeForTest(t, &native.MaaRecordControllerCreate, func(uintptr, string) uintptr { return 0 })
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewRecordController(inner, t.TempDir()+"/record.jsonl") })
 	})
 
 	t.Run("Custom", func(t *testing.T) {
-		old := native.MaaCustomControllerCreateV2
-		native.MaaCustomControllerCreateV2 = func(callbacks unsafe.Pointer, arg uintptr, version uint32, size uint64) uintptr {
+		replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(callbacks unsafe.Pointer, arg uintptr, version uint32, size uint64) uintptr {
 			require.Equal(t, unsafe.Pointer(customControllerCallbacksHandle), callbacks)
 			require.NotZero(t, arg)
 			require.EqualValues(t, 1, version)
 			require.EqualValues(t, unsafe.Sizeof(MaaCustomControllerCallbacks{}), size)
 			return 0
-		}
-		defer func() { native.MaaCustomControllerCreateV2 = old }()
-		ctrl, err := NewCustomController(&BlankController{})
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		})
+		requireControllerCreateFailure(t, func() (*Controller, error) { return NewCustomController(&BlankController{}) })
 	})
 }
 
 // TestNewCustomController_Nil pins the nil-guard contract.
 func TestNewCustomController_Nil(t *testing.T) {
-	ctrl, err := NewCustomController(nil)
-	require.Error(t, err)
-	require.Nil(t, ctrl)
+	requireControllerCreateFailure(t, func() (*Controller, error) {
+		return NewCustomController(nil)
+	})
 }
 
 // TestNewRecordController_Nil pins the nil-guard contract.
 func TestNewRecordController_Nil(t *testing.T) {
-	ctrl, err := NewRecordController(nil, "/tmp/unused.jsonl")
-	require.Error(t, err)
-	require.Nil(t, ctrl)
+	requireControllerCreateFailure(t, func() (*Controller, error) {
+		return NewRecordController(nil, "/tmp/unused.jsonl")
+	})
 }
 
 func TestNewCustomControllerFromLibrary_NULRejectedBeforeNative(t *testing.T) {
@@ -321,20 +277,25 @@ func TestNewCustomControllerFromLibrary_NULRejectedBeforeNative(t *testing.T) {
 		{"library\x00suffix", "{}"},
 		{"library", "{}\x00suffix"},
 	} {
-		ctrl, err := NewCustomControllerFromLibrary(tc.path, tc.config)
-		require.Error(t, err)
-		require.Nil(t, ctrl)
+		requireControllerRejectedBeforeNative(t, &calls, func() (*Controller, error) {
+			return NewCustomControllerFromLibrary(tc.path, tc.config)
+		})
 	}
 	require.Zero(t, calls)
-	ctrl, err := NewCustomControllerFromLibrary("library", "")
-	require.Error(t, err)
-	require.Nil(t, ctrl)
+	requireControllerCreateFailure(t, func() (*Controller, error) {
+		return NewCustomControllerFromLibrary("library", "")
+	})
 	require.Equal(t, 1, calls)
 }
 
 func TestNewHarmonyOSController_Validation(t *testing.T) {
 	// Only the arguments this wrapper validates are covered here; a null
 	// native handle is exercised by TestNewControllers_NativeCreateFailure.
+	calls := 0
+	replaceNativeForTest(t, &native.MaaHarmonyOSControllerCreate, func(string, string, uint64, uint64, string, string) uintptr {
+		calls++
+		return 0
+	})
 	for _, tc := range []struct {
 		name                     string
 		path, serial, cfg, agent string
@@ -346,11 +307,12 @@ func TestNewHarmonyOSController_Validation(t *testing.T) {
 		{name: "agent with NUL", path: "hdc", agent: "agent\x00x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctrl, err := NewHarmonyOSController(tc.path, tc.serial, harmonyos.ScreencapDefault, harmonyos.InputDefault, tc.cfg, tc.agent)
-			require.Error(t, err)
-			require.Nil(t, ctrl)
+			requireControllerRejectedBeforeNative(t, &calls, func() (*Controller, error) {
+				return NewHarmonyOSController(tc.path, tc.serial, harmonyos.ScreencapDefault, harmonyos.InputDefault, tc.cfg, tc.agent)
+			})
 		})
 	}
+	require.Zero(t, calls)
 }
 
 func TestNewHarmonyOSController_NativeLifecycle(t *testing.T) {
@@ -363,17 +325,14 @@ func TestNewHarmonyOSController_NativeLifecycle(t *testing.T) {
 	before := liveNativeObjects.Load()
 	ctrl, err := NewHarmonyOSController(filepath.Join(t.TempDir(), "missing-hdc"), "test-device", harmonyos.ScreencapDefault, harmonyos.InputDefault, "", "")
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, ctrl.Destroy()) })
-	require.Empty(t, connectHandles, "construction must not submit a connection job, even if that job would fail")
+	requireOwnedControllerCreated(t, ctrl, before)
 	require.False(t, ctrl.Connected())
-	require.Equal(t, before+1, liveNativeObjects.Load())
+	require.Empty(t, connectHandles, "construction must not submit a connection job, even if that job would fail")
 
 	job, err := ctrl.PostConnect()
 	require.NoError(t, err)
 	require.Equal(t, []uintptr{ctrl.handle}, connectHandles)
 	require.True(t, job.Wait().Failure())
 	require.False(t, ctrl.Connected())
-	require.NoError(t, ctrl.Destroy())
-	require.NoError(t, ctrl.Destroy())
-	require.Equal(t, before, liveNativeObjects.Load())
+	requireOwnedControllerDestroyed(t, ctrl, before, nil)
 }

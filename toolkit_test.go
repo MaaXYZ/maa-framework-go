@@ -105,37 +105,18 @@ func TestToolkit_MacOSPermissionWrappers(t *testing.T) {
 }
 
 func TestToolkit_FindGamescopeInstances(t *testing.T) {
-	create := native.MaaToolkitGamescopeInstanceListCreate
-	destroy := native.MaaToolkitGamescopeInstanceListDestroy
-	findAll := native.MaaToolkitGamescopeInstanceFindAll
-	size := native.MaaToolkitGamescopeInstanceListSize
-	at := native.MaaToolkitGamescopeInstanceListAt
-	displayNo := native.MaaToolkitGamescopeInstanceGetDisplayNo
-	nodeID := native.MaaToolkitGamescopeInstanceGetPipeWireNodeId
-	eisPath := native.MaaToolkitGamescopeInstanceGetEisSocketPath
-	t.Cleanup(func() {
-		native.MaaToolkitGamescopeInstanceListCreate = create
-		native.MaaToolkitGamescopeInstanceListDestroy = destroy
-		native.MaaToolkitGamescopeInstanceFindAll = findAll
-		native.MaaToolkitGamescopeInstanceListSize = size
-		native.MaaToolkitGamescopeInstanceListAt = at
-		native.MaaToolkitGamescopeInstanceGetDisplayNo = displayNo
-		native.MaaToolkitGamescopeInstanceGetPipeWireNodeId = nodeID
-		native.MaaToolkitGamescopeInstanceGetEisSocketPath = eisPath
-	})
-
 	destroyed := 0
-	native.MaaToolkitGamescopeInstanceListCreate = func() uintptr { return 1 }
-	native.MaaToolkitGamescopeInstanceListDestroy = func(handle uintptr) {
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListCreate, func() uintptr { return 1 })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListDestroy, func(handle uintptr) {
 		require.Equal(t, uintptr(1), handle)
 		destroyed++
-	}
-	native.MaaToolkitGamescopeInstanceFindAll = func(buffer uintptr) bool { return buffer == 1 }
-	native.MaaToolkitGamescopeInstanceListSize = func(list uintptr) uint64 { return 2 }
-	native.MaaToolkitGamescopeInstanceListAt = func(list uintptr, index uint64) uintptr { return uintptr(index + 10) }
-	native.MaaToolkitGamescopeInstanceGetDisplayNo = func(instance uintptr) uint32 { return uint32(instance - 10) }
-	native.MaaToolkitGamescopeInstanceGetPipeWireNodeId = func(instance uintptr) uint32 { return uint32(instance + 100) }
-	native.MaaToolkitGamescopeInstanceGetEisSocketPath = func(instance uintptr) string { return "socket" }
+	})
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceFindAll, func(buffer uintptr) bool { return buffer == 1 })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListSize, func(list uintptr) uint64 { return 2 })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListAt, func(list uintptr, index uint64) uintptr { return uintptr(index + 10) })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceGetDisplayNo, func(instance uintptr) uint32 { return uint32(instance - 10) })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceGetPipeWireNodeId, func(instance uintptr) uint32 { return uint32(instance + 100) })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceGetEisSocketPath, func(instance uintptr) string { return "socket" })
 
 	instances, err := FindGamescopeInstances()
 	require.NoError(t, err)
@@ -145,15 +126,15 @@ func TestToolkit_FindGamescopeInstances(t *testing.T) {
 	}, instances)
 	require.Equal(t, 1, destroyed)
 
-	native.MaaToolkitGamescopeInstanceListSize = func(uintptr) uint64 { return 0 }
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListSize, func(uintptr) uint64 { return 0 })
 	instances, err = FindGamescopeInstances()
 	require.NoError(t, err)
 	require.NotNil(t, instances)
 	require.Empty(t, instances)
 	require.Equal(t, 2, destroyed)
 
-	native.MaaToolkitGamescopeInstanceListSize = func(uintptr) uint64 { return 2 }
-	native.MaaToolkitGamescopeInstanceFindAll = func(uintptr) bool { return false }
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListSize, func(uintptr) uint64 { return 2 })
+	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceFindAll, func(uintptr) bool { return false })
 	instances, err = FindGamescopeInstances()
 	require.Error(t, err)
 	require.Nil(t, instances)
