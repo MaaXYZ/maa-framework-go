@@ -15,6 +15,15 @@ var (
 	MaaVersion func() string
 )
 
+// MaaBrowserConnection mirrors the borrowed C connection structure.
+// The pointer fields refer to NUL-terminated UTF-8 bytes for one native call.
+type MaaBrowserConnection struct {
+	Mode                                   int32
+	UserDataDir, Endpoint, URL, Executable *byte
+	Headless                               bool
+	Width, Height                          int32
+}
+
 // MaaEventCallback is the Go form of the C MaaEventCallback function pointer.
 // handle is the event source handle: a MaaTasker, MaaResource, MaaController,
 // or MaaContext; message and detailsJson point to NUL-terminated UTF-8
@@ -294,6 +303,7 @@ var (
 	MaaAdbControllerCreate               func(adbPath, address string, screencapMethods uint64, inputMethods uint64, config, agentPath string) uintptr
 	MaaPlayCoverControllerCreate         func(address, uuid string) uintptr
 	MaaIOSControllerCreate               func(udid string, screencapMethods uint64, connectionMethod int32, configJson string) uintptr
+	MaaBrowserControllerCreate           func(targetID string, connection *MaaBrowserConnection, input uint64) uintptr
 	MaaHarmonyOSControllerCreate         func(hdcPath, serial string, screencap, input uint64, config, agentPath string) uintptr
 	MaaIpcControllerCreate               func(connection string) uintptr
 	MaaWin32ControllerCreate             func(hWnd unsafe.Pointer, screencapMethods uint64, mouseMethod, keyboardMethod uint64) uintptr
@@ -563,6 +573,7 @@ var frameworkEntries = []Entry{
 	{&MaaAdbControllerCreate, "MaaAdbControllerCreate"},
 	{&MaaPlayCoverControllerCreate, "MaaPlayCoverControllerCreate"},
 	{&MaaIOSControllerCreate, "MaaIOSControllerCreate"},
+	{&MaaBrowserControllerCreate, "MaaBrowserControllerCreate"},
 	{&MaaHarmonyOSControllerCreate, "MaaHarmonyOSControllerCreate"},
 	{&MaaIpcControllerCreate, "MaaIpcControllerCreate"},
 	{&MaaWin32ControllerCreate, "MaaWin32ControllerCreate"},

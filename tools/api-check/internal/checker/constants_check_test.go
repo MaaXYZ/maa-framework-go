@@ -199,6 +199,53 @@ const (
 		goMissingInCLogical: "ScreenshotService",
 		mismatchName:        "Stream",
 	},
+	"browser.connection": {
+		cHeader: maaDefHeaderRel,
+		cSource: `typedef int32_t MaaBrowserConnectionMode;
+enum MaaBrowserConnectionModeEnum
+{
+    MaaBrowserConnectionMode_Attach = 0,
+    MaaBrowserConnectionMode_Launch = 1,
+    MaaBrowserConnectionMode_Endpoint = 2,
+};
+`,
+		goSource: `type ConnectionMode int32
+
+const (
+	ConnectionAttach ConnectionMode = 0
+	ConnectionLaunch  ConnectionMode = 1
+	ConnectionEndpoint ConnectionMode = 2
+)
+`,
+		goRemove:            "ConnectionEndpoint",
+		cRemove:             "MaaBrowserConnectionMode_Endpoint = 2",
+		cMismatchFrom:       "MaaBrowserConnectionMode_Launch = 1",
+		cMismatchTo:         "MaaBrowserConnectionMode_Launch = 3",
+		cMissingInGoLogical: "Endpoint",
+		goMissingInCLogical: "Endpoint",
+		mismatchName:        "Launch",
+	},
+	"browser.input": {
+		cHeader: maaDefHeaderRel,
+		cSource: `#define MaaBrowserInputMethod_None 0ULL
+#define MaaBrowserInputMethod_Mouse 1ULL
+#define MaaBrowserInputMethod_Touch 2ULL
+#define MaaBrowserInputMethod_Default MaaBrowserInputMethod_Mouse
+`,
+		goSource: `type InputMethod uint64
+
+const (
+	InputNone InputMethod = 0
+	InputMouse InputMethod = 1
+	InputTouch InputMethod = 2
+	InputDefault = InputMouse
+)
+`,
+		goRemove: "InputDefault", cRemove: "#define MaaBrowserInputMethod_Default",
+		cMismatchFrom:       "#define MaaBrowserInputMethod_Mouse 1ULL",
+		cMismatchTo:         "#define MaaBrowserInputMethod_Mouse 2ULL",
+		cMissingInGoLogical: "Default", goMissingInCLogical: "Default", mismatchName: "Mouse",
+	},
 	"ios.connection": {
 		cHeader: maaDefHeaderRel,
 		cSource: `typedef int32_t MaaIOSConnectionMethod;

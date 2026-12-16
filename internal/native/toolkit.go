@@ -54,6 +54,34 @@ var (
 	MaaToolkitAdbDeviceGetConfig           func(device uintptr) string
 )
 
+// HarmonyOSDevice records and strings are borrowed from their list.
+var (
+	MaaToolkitHarmonyOSDeviceListCreate          func() uintptr
+	MaaToolkitHarmonyOSDeviceListDestroy         func(list uintptr)
+	MaaToolkitHarmonyOSDeviceFind                func(list uintptr) bool
+	MaaToolkitHarmonyOSDeviceFindSpecified       func(hdcPath string, list uintptr) bool
+	MaaToolkitHarmonyOSDeviceListSize            func(list uintptr) uint64
+	MaaToolkitHarmonyOSDeviceListAt              func(list uintptr, index uint64) uintptr
+	MaaToolkitHarmonyOSDeviceGetName             func(item uintptr) string
+	MaaToolkitHarmonyOSDeviceGetHdcPath          func(item uintptr) string
+	MaaToolkitHarmonyOSDeviceGetHdcSerial        func(item uintptr) string
+	MaaToolkitHarmonyOSDeviceGetScreencapMethods func(item uintptr) uint64
+	MaaToolkitHarmonyOSDeviceGetInputMethods     func(item uintptr) uint64
+	MaaToolkitHarmonyOSDeviceGetConfig           func(item uintptr) string
+)
+
+// BrowserPage records and strings are borrowed from their list.
+var (
+	MaaToolkitBrowserPageListCreate  func() uintptr
+	MaaToolkitBrowserPageListDestroy func(list uintptr)
+	MaaToolkitBrowserPageFindAll     func(connection *MaaBrowserConnection, list uintptr) bool
+	MaaToolkitBrowserPageListSize    func(list uintptr) uint64
+	MaaToolkitBrowserPageListAt      func(list uintptr, index uint64) uintptr
+	MaaToolkitBrowserPageGetTargetId func(item uintptr) string
+	MaaToolkitBrowserPageGetTitle    func(item uintptr) string
+	MaaToolkitBrowserPageGetUrl      func(item uintptr) string
+)
+
 // MaaToolkitIOSDeviceCancelCallback is the callback ABI. A nonzero pointer-sized
 // result cancels discovery; the C MaaBool result reads its low byte.
 type MaaToolkitIOSDeviceCancelCallback func(userdata uintptr) uintptr
@@ -182,6 +210,26 @@ var toolkitEntries = []Entry{
 	{&MaaToolkitAdbDeviceGetScreencapMethods, "MaaToolkitAdbDeviceGetScreencapMethods"},
 	{&MaaToolkitAdbDeviceGetInputMethods, "MaaToolkitAdbDeviceGetInputMethods"},
 	{&MaaToolkitAdbDeviceGetConfig, "MaaToolkitAdbDeviceGetConfig"},
+	{&MaaToolkitHarmonyOSDeviceListCreate, "MaaToolkitHarmonyOSDeviceListCreate"},
+	{&MaaToolkitHarmonyOSDeviceListDestroy, "MaaToolkitHarmonyOSDeviceListDestroy"},
+	{&MaaToolkitHarmonyOSDeviceFind, "MaaToolkitHarmonyOSDeviceFind"},
+	{&MaaToolkitHarmonyOSDeviceFindSpecified, "MaaToolkitHarmonyOSDeviceFindSpecified"},
+	{&MaaToolkitHarmonyOSDeviceListSize, "MaaToolkitHarmonyOSDeviceListSize"},
+	{&MaaToolkitHarmonyOSDeviceListAt, "MaaToolkitHarmonyOSDeviceListAt"},
+	{&MaaToolkitHarmonyOSDeviceGetName, "MaaToolkitHarmonyOSDeviceGetName"},
+	{&MaaToolkitHarmonyOSDeviceGetHdcPath, "MaaToolkitHarmonyOSDeviceGetHdcPath"},
+	{&MaaToolkitHarmonyOSDeviceGetHdcSerial, "MaaToolkitHarmonyOSDeviceGetHdcSerial"},
+	{&MaaToolkitHarmonyOSDeviceGetScreencapMethods, "MaaToolkitHarmonyOSDeviceGetScreencapMethods"},
+	{&MaaToolkitHarmonyOSDeviceGetInputMethods, "MaaToolkitHarmonyOSDeviceGetInputMethods"},
+	{&MaaToolkitHarmonyOSDeviceGetConfig, "MaaToolkitHarmonyOSDeviceGetConfig"},
+	{&MaaToolkitBrowserPageListCreate, "MaaToolkitBrowserPageListCreate"},
+	{&MaaToolkitBrowserPageListDestroy, "MaaToolkitBrowserPageListDestroy"},
+	{&MaaToolkitBrowserPageFindAll, "MaaToolkitBrowserPageFindAll"},
+	{&MaaToolkitBrowserPageListSize, "MaaToolkitBrowserPageListSize"},
+	{&MaaToolkitBrowserPageListAt, "MaaToolkitBrowserPageListAt"},
+	{&MaaToolkitBrowserPageGetTargetId, "MaaToolkitBrowserPageGetTargetId"},
+	{&MaaToolkitBrowserPageGetTitle, "MaaToolkitBrowserPageGetTitle"},
+	{&MaaToolkitBrowserPageGetUrl, "MaaToolkitBrowserPageGetUrl"},
 	{&MaaToolkitIOSDeviceListCreate, "MaaToolkitIOSDeviceListCreate"},
 	{&MaaToolkitIOSDeviceListDestroy, "MaaToolkitIOSDeviceListDestroy"},
 	{&MaaToolkitIOSDeviceFind, "MaaToolkitIOSDeviceFind"},

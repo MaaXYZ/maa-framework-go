@@ -11,7 +11,7 @@
     <a href="https://pkg.go.dev/github.com/MaaXYZ/maa-framework-go/v4"><img alt="go reference" src="https://pkg.go.dev/badge/github.com/MaaXYZ/maa-framework-go/v4.svg"></a>
   </div>
   <div>
-    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-beta.2"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
+    <a href="https://github.com/MaaXYZ/MaaFramework/releases/tag/v6.1.0-rc.1"><img alt="MaaFramework" src="docs/static/maafw-badge.svg"></a>
     <a href="https://deepwiki.com/MaaXYZ/maa-framework-go"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   </div>
 </div>
