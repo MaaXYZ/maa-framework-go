@@ -1,11 +1,11 @@
 package maa
 
 import (
+	"runtime"
 	"testing"
-	"time"
 	"unsafe"
 
-	"github.com/MaaXYZ/maa-framework-go/v4/controller/adb"
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/buffer"
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 	"github.com/stretchr/testify/require"
 )
@@ -24,108 +24,6 @@ func TestToolkit_ConfigInitOptionFailure(t *testing.T) {
 	require.True(t, called)
 	require.Equal(t, "my-path", gotUserPath)
 	require.Equal(t, `{"logging":false}`, gotDefaultJSON)
-}
-
-func TestToolkit_FindAdbDevicesStub(t *testing.T) {
-	const listHandle = uintptr(7)
-
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListSize, func(list uintptr) uint64 {
-		require.Equal(t, listHandle, list)
-		return 1
-	})
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListAt, func(list uintptr, index uint64) uintptr {
-		require.Equal(t, listHandle, list)
-		require.Equal(t, uint64(0), index)
-		return 100
-	})
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetName, func(uintptr) string { return "serial-emulator" })
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetAdbPath, func(uintptr) string { return "/usr/bin/adb" })
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetAddress, func(uintptr) string { return "127.0.0.1:5555" })
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetScreencapMethods, func(uintptr) uint64 { return 3 })
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetInputMethods, func(uintptr) uint64 { return 4 })
-	replaceNativeForTest(t, &native.MaaToolkitAdbDeviceGetConfig, func(uintptr) string { return `{"extras":{}}` })
-
-	wantDevice := []*AdbDevice{{
-		Name:            "serial-emulator",
-		AdbPath:         "/usr/bin/adb",
-		Address:         "127.0.0.1:5555",
-		ScreencapMethod: adb.ScreencapMethod(3),
-		InputMethod:     adb.InputMethod(4),
-		Config:          `{"extras":{}}`,
-	}}
-
-	// Each subtest installs its own destroy stub so it can run in isolation.
-	destroyStub := func(t *testing.T) *int {
-		destroyed := 0
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListDestroy, func(handle uintptr) {
-			require.Equal(t, listHandle, handle)
-			destroyed++
-		})
-		return &destroyed
-	}
-
-	t.Run("auto discovery uses MaaToolkitAdbDeviceFind", func(t *testing.T) {
-		destroyed := destroyStub(t)
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListCreate, func() uintptr { return listHandle })
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFind, func(buffer uintptr) bool {
-			require.Equal(t, listHandle, buffer)
-			return true
-		})
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFindSpecified, func(string, uintptr) bool {
-			t.Error("FindSpecified must not be called without a specified adb path")
-			return false
-		})
-
-		devices, err := FindAdbDevices()
-		require.NoError(t, err)
-		require.Equal(t, wantDevice, devices)
-		require.Equal(t, 1, *destroyed)
-	})
-
-	t.Run("specified discovery forwards only the first adb path", func(t *testing.T) {
-		destroyed := destroyStub(t)
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListCreate, func() uintptr { return listHandle })
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFind, func(uintptr) bool {
-			t.Error("Find must not be called when a specified adb path is given")
-			return false
-		})
-		var gotPath string
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFindSpecified, func(adbPath string, buffer uintptr) bool {
-			gotPath = adbPath
-			require.Equal(t, listHandle, buffer)
-			return true
-		})
-
-		devices, err := FindAdbDevices("first-adb", "second-adb")
-		require.NoError(t, err)
-		require.Equal(t, "first-adb", gotPath)
-		require.Equal(t, wantDevice, devices)
-		require.Equal(t, 1, *destroyed)
-	})
-
-	t.Run("empty result is an empty slice", func(t *testing.T) {
-		destroyed := destroyStub(t)
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListCreate, func() uintptr { return listHandle })
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFind, func(uintptr) bool { return true })
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListSize, func(uintptr) uint64 { return 0 })
-
-		devices, err := FindAdbDevices()
-		require.NoError(t, err)
-		require.NotNil(t, devices)
-		require.Empty(t, devices)
-		require.Equal(t, 1, *destroyed)
-	})
-
-	t.Run("native failure surfaces an error", func(t *testing.T) {
-		destroyed := destroyStub(t)
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceListCreate, func() uintptr { return listHandle })
-		replaceNativeForTest(t, &native.MaaToolkitAdbDeviceFind, func(uintptr) bool { return false })
-
-		devices, err := FindAdbDevices()
-		require.Error(t, err)
-		require.Nil(t, devices)
-		require.Equal(t, 1, *destroyed)
-	})
 }
 
 func TestToolkit_FindDesktopWindowsStub(t *testing.T) {
@@ -206,23 +104,6 @@ func TestToolkit_MacOSPermissionWrappers(t *testing.T) {
 	require.Equal(t, []MacOSPermission{MacOSPermission(99)}, revealed)
 }
 
-func TestToolkit_FindAdbDevices(t *testing.T) {
-	// Use the real native finder with a controlled executable instead of
-	// scanning the host and potentially starting its long-lived adb server.
-	adbPath, recordPath := setupAdbFixture(t)
-	adbDevices, err := FindAdbDevices(adbPath)
-	require.NoError(t, err)
-	require.Len(t, adbDevices, 1)
-	device := adbDevices[0]
-	require.Equal(t, adbFixtureSerial, device.Address)
-	require.Equal(t, adbPath, device.AdbPath)
-	require.Equal(t, adbFixtureSerial+"-"+adbPath, device.Name)
-	require.Equal(t, adb.ScreencapDefault, device.ScreencapMethod)
-	require.Equal(t, adb.InputDefault, device.InputMethod)
-	require.JSONEq(t, "{}", device.Config)
-	assertAdbFixtureCalls(t, recordPath)
-}
-
 func TestToolkit_FindGamescopeInstances(t *testing.T) {
 	create := native.MaaToolkitGamescopeInstanceListCreate
 	destroy := native.MaaToolkitGamescopeInstanceListDestroy
@@ -279,107 +160,59 @@ func TestToolkit_FindGamescopeInstances(t *testing.T) {
 	require.Equal(t, 3, destroyed)
 }
 
-func TestToolkit_PortalHelper(t *testing.T) {
-	create := native.MaaToolkitPortalHelperCreate
-	destroy := native.MaaToolkitPortalHelperDestroy
-	openStream := native.MaaToolkitPortalHelperOpenStream
-	getPersist := native.MaaToolkitPortalHelperGetPersist
-	setPersist := native.MaaToolkitPortalHelperSetPersist
-	getFD := native.MaaToolkitPortalHelperGetPipeWireFD
-	getNodeID := native.MaaToolkitPortalHelperGetPipeWireNodeID
-	getToken := native.MaaToolkitPortalHelperGetRestoreToken
-	setToken := native.MaaToolkitPortalHelperSetRestoreToken
-	t.Cleanup(func() {
-		native.MaaToolkitPortalHelperCreate = create
-		native.MaaToolkitPortalHelperDestroy = destroy
-		native.MaaToolkitPortalHelperOpenStream = openStream
-		native.MaaToolkitPortalHelperGetPersist = getPersist
-		native.MaaToolkitPortalHelperSetPersist = setPersist
-		native.MaaToolkitPortalHelperGetPipeWireFD = getFD
-		native.MaaToolkitPortalHelperGetPipeWireNodeID = getNodeID
-		native.MaaToolkitPortalHelperGetRestoreToken = getToken
-		native.MaaToolkitPortalHelperSetRestoreToken = setToken
-	})
-
-	destroyed := 0
-	persist := false
-	token := ""
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 42 }
-	native.MaaToolkitPortalHelperDestroy = func(handle uintptr) {
-		require.Equal(t, uintptr(42), handle)
-		destroyed++
+func TestStartWin32ChildSessionProvider_UnsupportedPlatform(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("starting a real Windows child session may require sign-in")
 	}
-	native.MaaToolkitPortalHelperOpenStream = func(handle uintptr) bool { return handle == 42 }
-	native.MaaToolkitPortalHelperGetPersist = func(uintptr) bool { return persist }
-	native.MaaToolkitPortalHelperSetPersist = func(_ uintptr, enable bool) { persist = enable }
-	native.MaaToolkitPortalHelperGetPipeWireFD = func(uintptr) int32 { return 17 }
-	native.MaaToolkitPortalHelperGetPipeWireNodeID = func(uintptr) uint32 { return 23 }
-	native.MaaToolkitPortalHelperGetRestoreToken = func(uintptr) string { return token }
-	native.MaaToolkitPortalHelperSetRestoreToken = func(_ uintptr, value string) { token = value }
-
-	helper, err := NewPortalHelper()
-	require.NoError(t, err)
-	helper.SetPersist(true)
-	require.True(t, helper.Persist())
-	helper.SetRestoreToken("saved-token")
-	require.Equal(t, "saved-token", helper.RestoreToken())
-	require.NoError(t, helper.OpenStream())
-	require.Equal(t, 17, helper.PipeWireFD())
-	require.Equal(t, uint32(23), helper.PipeWireNodeID())
-	helper.Destroy()
-	helper.Destroy()
-	require.Equal(t, 1, destroyed)
-	require.Error(t, helper.OpenStream())
-
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 0 }
-	helper, err = NewPortalHelper()
+	session, descriptor, err := StartWin32ChildSessionProvider()
 	require.Error(t, err)
-	require.Nil(t, helper)
+	require.Nil(t, session)
+	require.Empty(t, descriptor)
 }
 
-func TestToolkit_PortalHelperConcurrentDestroy(t *testing.T) {
-	create, destroy := native.MaaToolkitPortalHelperCreate, native.MaaToolkitPortalHelperDestroy
-	t.Cleanup(func() {
-		native.MaaToolkitPortalHelperCreate = create
-		native.MaaToolkitPortalHelperDestroy = destroy
+func TestStartWin32ChildSessionProvider_OwnedLifecycle(t *testing.T) {
+	const handle = uintptr(0x123456)
+	const descriptor = `{"endpoint":"tcp://127.0.0.1:2345","token":"test-token"}`
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionStartProvider, func(out uintptr) uintptr {
+		require.True(t, buffer.NewStringBufferByHandle(out).Set(descriptor))
+		return handle
 	})
-
-	native.MaaToolkitPortalHelperCreate = func() uintptr { return 42 }
-	entered := make(chan uintptr, 2)
-	releaseDestroy := make(chan struct{})
-	native.MaaToolkitPortalHelperDestroy = func(handle uintptr) {
-		entered <- handle
-		<-releaseDestroy
-	}
-
+	destroyed := 0
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionDestroy, func(got uintptr) {
+		require.Equal(t, handle, got)
+		destroyed++
+	})
 	before := liveNativeObjects.Load()
-	helper, err := NewPortalHelper()
+	session, got, err := StartWin32ChildSessionProvider()
 	require.NoError(t, err)
-	done := make(chan struct{}, 2)
-	go func() {
-		helper.Destroy()
-		done <- struct{}{}
-	}()
-	require.Equal(t, uintptr(42), <-entered)
+	t.Cleanup(func() { require.NoError(t, session.Destroy()) })
+	require.Equal(t, descriptor, got)
+	require.Equal(t, before+1, liveNativeObjects.Load())
+	require.NoError(t, session.Destroy())
+	require.NoError(t, session.Destroy())
+	require.Equal(t, 1, destroyed)
+	require.Equal(t, before, liveNativeObjects.Load())
+}
 
-	secondStarted := make(chan struct{})
-	go func() {
-		close(secondStarted)
-		helper.Destroy()
-		done <- struct{}{}
-	}()
-	<-secondStarted
-	select {
-	case handle := <-entered:
-		close(releaseDestroy)
-		<-done
-		<-done
-		t.Fatalf("native destroy called twice for handle %d", handle)
-	case <-time.After(25 * time.Millisecond):
-	}
-	close(releaseDestroy)
-	<-done
-	<-done
-	require.Empty(t, entered)
+func TestStartWin32ChildSessionProvider_InvalidDescriptor(t *testing.T) {
+	// A non-null handle from the native side guarantees a nonempty descriptor,
+	// so the only reachable read-back failure is an embedded NUL.
+	const descriptor = "descriptor\x00suffix"
+	const handle = uintptr(0x123456)
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionStartProvider, func(out uintptr) uintptr {
+		require.True(t, buffer.NewStringBufferByHandle(out).SetWithSize(descriptor, uint64(len(descriptor))))
+		return handle
+	})
+	destroyed := 0
+	replaceNativeForTest(t, &native.MaaToolkitWin32ChildSessionDestroy, func(got uintptr) {
+		require.Equal(t, handle, got)
+		destroyed++
+	})
+	before := liveNativeObjects.Load()
+	session, got, err := StartWin32ChildSessionProvider()
+	require.Error(t, err)
+	require.Nil(t, session)
+	require.Empty(t, got)
+	require.Equal(t, 1, destroyed)
 	require.Equal(t, before, liveNativeObjects.Load())
 }

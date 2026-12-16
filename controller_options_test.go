@@ -40,3 +40,13 @@ func TestController_SetBackgroundManagedKeys(t *testing.T) {
 	}
 	require.ErrorIs(t, ctrl.SetBackgroundManagedKeys(nil), ErrClosed)
 }
+
+// TestController_SetMouseLockFollow_NonWin32Fails pins that mouse-lock-follow
+// is rejected for controllers that are not Win32 message-input controllers:
+// the blank controller is a custom controller, so the native option call fails.
+func TestController_SetMouseLockFollow_NonWin32Fails(t *testing.T) {
+	ctrl := createBlankController(t)
+	defer ctrl.Destroy()
+	require.Error(t, ctrl.SetMouseLockFollow(true))
+	require.Error(t, ctrl.SetMouseLockFollow(false))
+}

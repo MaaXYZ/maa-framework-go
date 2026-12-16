@@ -2,6 +2,7 @@ package maa
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -345,4 +346,134 @@ func TestParseActionResultNullDetail(t *testing.T) {
 	result, err := parseActionResult(string(ActionTypeSwipe), "null")
 	require.NoError(t, err)
 	require.Nil(t, result)
+}
+
+func TestSwipeActionResult_EndRoundTrip(t *testing.T) {
+	encodedEnd := func(t *testing.T, result *SwipeActionResult) string {
+		t.Helper()
+		encoded, err := json.Marshal(result)
+		require.NoError(t, err)
+		var wire swipeActionResultWire
+		require.NoError(t, json.Unmarshal(encoded, &wire))
+		return string(wire.End)
+	}
+
+	t.Run("decoded end re-encodes verbatim", func(t *testing.T) {
+		var result SwipeActionResult
+		require.NoError(t, json.Unmarshal([]byte(`{"begin":[1,2],"end":[[3,4],[5,6]]}`), &result))
+		require.Equal(t, []Point{{3, 4}, {5, 6}}, result.End)
+		require.JSONEq(t, "[[3,4],[5,6]]", encodedEnd(t, &result))
+	})
+
+	t.Run("single point end form is preserved verbatim", func(t *testing.T) {
+		var result SwipeActionResult
+		require.NoError(t, json.Unmarshal([]byte(`{"end":[3,4]}`), &result))
+		require.Equal(t, []Point{{3, 4}}, result.End)
+		require.JSONEq(t, "[3,4]", encodedEnd(t, &result))
+	})
+
+	t.Run("constructed result encodes end as a point list", func(t *testing.T) {
+		result := SwipeActionResult{End: []Point{{3, 4}, {5, 6}}}
+		require.JSONEq(t, "[[3,4],[5,6]]", encodedEnd(t, &result))
+	})
+
+	t.Run("malformed detail leaves the destination unchanged", func(t *testing.T) {
+		before := SwipeActionResult{
+			Begin:     Point{9, 8},
+			End:       []Point{{7, 6}},
+			EndHold:   []int{5},
+			Duration:  []int{4},
+			OnlyHover: true,
+			Starting:  3,
+			Contact:   2,
+			Pressure:  1,
+		}
+		before.endRaw = json.RawMessage(`[[1,2]]`)
+		for _, input := range []string{
+			`{"begin":[1,2],"end":[["bad"]]}`, // end parse fails after wire decode
+			`{"begin":"bad","end":[]}`,        // wire decode fails
+		} {
+			result := before
+			require.Error(t, json.Unmarshal([]byte(input), &result), "input %s", input)
+			require.Equal(t, before, result, "input %s", input)
+		}
+	})
+}
+
+func TestActionResult_AsAccessorMatrix(t *testing.T) {
+	details := []struct {
+		action ActionType
+		detail string
+	}{
+		{ActionTypeClick, `{"point":[1,2],"contact":0,"pressure":0}`},
+		{ActionTypeLongPress, `{"point":[1,2],"duration":1000,"contact":0,"pressure":0}`},
+		{ActionTypeSwipe, `{"begin":[1,2],"end":[[3,4]],"duration":[200]}`},
+		{ActionTypeMultiSwipe, `{"swipes":[{"begin":[1,2],"end":[[3,4]],"duration":[200]}]}`},
+		{ActionTypeClickKey, `{"keycode":[27],"auto_up":false}`},
+		{ActionTypeKeyDown, `{"keycode":[27],"auto_up":false}`},
+		{ActionTypeKeyUp, `{"keycode":[27],"auto_up":false}`},
+		{ActionTypeLongPressKey, `{"keycode":[27],"duration":1000}`},
+		{ActionTypeBindTarget, `{"win32":{"method":"Window","window_regex":"^Example$"},"bind_timeout":0}`},
+		{ActionTypeInputText, `{"text":"hi"}`},
+		{ActionTypeStartApp, `{"package":"com.example.app"}`},
+		{ActionTypeStopApp, `{"package":"com.example.app"}`},
+		{ActionTypeScroll, `{"point":[100,200],"dx":3,"dy":-3}`},
+		{ActionTypeTouchDown, `{"contact":0,"point":[1,2],"pressure":0,"auto_up":false}`},
+		{ActionTypeTouchMove, `{"contact":0,"point":[1,2],"pressure":0,"auto_up":false}`},
+		{ActionTypeTouchUp, `{"contact":0,"point":[1,2],"pressure":0,"auto_up":false}`},
+		{ActionTypeShell, `{"cmd":"echo hi","shell_timeout":20000,"success":true,"output":"hi"}`},
+		{ActionTypeScreencap, `{"filepath":"x.png","format":"png","quality":100,"success":true}`},
+	}
+
+	results := map[ActionType]*ActionResult{}
+	for _, d := range details {
+		result, err := parseActionResult(string(d.action), d.detail)
+		require.NoError(t, err, "action %s", d.action)
+		require.NotNil(t, result)
+		require.Equal(t, d.action, result.Type())
+		results[d.action] = result
+	}
+
+	accessors := []struct {
+		name   string
+		call   func(*ActionResult) (any, bool)
+		accept []ActionType
+	}{
+		{"AsClick", func(r *ActionResult) (any, bool) { return r.AsClick() }, []ActionType{ActionTypeClick}},
+		{"AsLongPress", func(r *ActionResult) (any, bool) { return r.AsLongPress() }, []ActionType{ActionTypeLongPress}},
+		{"AsSwipe", func(r *ActionResult) (any, bool) { return r.AsSwipe() }, []ActionType{ActionTypeSwipe}},
+		{"AsMultiSwipe", func(r *ActionResult) (any, bool) { return r.AsMultiSwipe() }, []ActionType{ActionTypeMultiSwipe}},
+		{"AsClickKey", func(r *ActionResult) (any, bool) { return r.AsClickKey() }, []ActionType{ActionTypeClickKey, ActionTypeKeyDown, ActionTypeKeyUp}},
+		{"AsLongPressKey", func(r *ActionResult) (any, bool) { return r.AsLongPressKey() }, []ActionType{ActionTypeLongPressKey}},
+		{"AsBindTarget", func(r *ActionResult) (any, bool) { return r.AsBindTarget() }, []ActionType{ActionTypeBindTarget}},
+		{"AsInputText", func(r *ActionResult) (any, bool) { return r.AsInputText() }, []ActionType{ActionTypeInputText}},
+		{"AsApp", func(r *ActionResult) (any, bool) { return r.AsApp() }, []ActionType{ActionTypeStartApp, ActionTypeStopApp}},
+		{"AsScroll", func(r *ActionResult) (any, bool) { return r.AsScroll() }, []ActionType{ActionTypeScroll}},
+		{"AsTouch", func(r *ActionResult) (any, bool) { return r.AsTouch() }, []ActionType{ActionTypeTouchDown, ActionTypeTouchMove, ActionTypeTouchUp}},
+		{"AsShell", func(r *ActionResult) (any, bool) { return r.AsShell() }, []ActionType{ActionTypeShell}},
+		{"AsScreencap", func(r *ActionResult) (any, bool) { return r.AsScreencap() }, []ActionType{ActionTypeScreencap}},
+	}
+
+	for _, acc := range accessors {
+		t.Run(acc.name, func(t *testing.T) {
+			for _, d := range details {
+				val, ok := acc.call(results[d.action])
+				if slices.Contains(acc.accept, d.action) {
+					require.True(t, ok, "%s should accept %s", acc.name, d.action)
+					require.NotNil(t, val)
+				} else {
+					require.False(t, ok, "%s should reject %s", acc.name, d.action)
+					require.Nil(t, val)
+				}
+			}
+		})
+	}
+}
+
+func TestParseActionResult_Errors(t *testing.T) {
+	_, err := parseActionResult("FutureAction", `{"value":1}`)
+	require.ErrorContains(t, err, "unknown action result type")
+
+	_, err = parseActionResult(string(ActionTypeClick), `{"point":"bad"}`)
+	require.Error(t, err, "malformed detail must be rejected")
 }

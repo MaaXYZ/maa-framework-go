@@ -2,11 +2,27 @@ package maa
 
 import (
 	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 )
+
+type shellRecorder struct {
+	BlankController
+	mu      sync.Mutex
+	cmd     string
+	timeout int64
+}
+
+func (s *shellRecorder) Shell(cmd string, timeout int64) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cmd = cmd
+	s.timeout = timeout
+	return "shell-output-42", true
+}
 
 type fixedShellOutputController struct {
 	BlankController
@@ -106,4 +122,30 @@ func TestTasker_ShellActionOutput_PreservesBytes(t *testing.T) {
 			require.Equal(t, tc.output, output)
 		})
 	}
+}
+
+// TestController_PostShellAndGetShellOutput pins the shell contract on a
+// custom controller implementing Shell: PostShell succeeds, the timeout is
+// forwarded in milliseconds, and GetShellOutput returns the callback's output.
+func TestController_PostShellAndGetShellOutput(t *testing.T) {
+	rec := &shellRecorder{}
+	ctrl, err := NewCustomController(rec)
+	require.NoError(t, err)
+	defer ctrl.Destroy()
+	connectJob, err := ctrl.PostConnect()
+	require.NoError(t, err)
+	require.True(t, connectJob.Wait().Success())
+
+	shellJob, err := ctrl.PostShell("echo hi", 3*time.Second)
+	require.NoError(t, err)
+	require.True(t, shellJob.Wait().Success())
+
+	rec.mu.Lock()
+	require.Equal(t, "echo hi", rec.cmd)
+	require.Equal(t, int64(3000), rec.timeout)
+	rec.mu.Unlock()
+
+	output, err := ctrl.GetShellOutput()
+	require.NoError(t, err)
+	require.Equal(t, "shell-output-42", output)
 }
