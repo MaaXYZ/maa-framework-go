@@ -500,3 +500,8 @@ func loadPlugin(path string) error {
 	}
 	return nil
 }
+
+// Version returns the version of the loaded MaaFramework library.
+func Version() string {
+	return native.MaaVersion()
+}
