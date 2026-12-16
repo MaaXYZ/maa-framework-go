@@ -301,3 +301,9 @@ func TestLoadPlugin(t *testing.T) {
 	err := LoadPlugin("./test/maa-nonexistent-plugin")
 	require.Equal(t, ErrLoadPlugin, err)
 }
+
+func TestVersion(t *testing.T) {
+	got := Version()
+	require.NotEmpty(t, got)
+	t.Log(got)
+}

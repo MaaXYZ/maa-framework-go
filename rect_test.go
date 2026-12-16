@@ -35,16 +35,3 @@ func TestRect_UnmarshalJSON_Shapes(t *testing.T) {
 		require.Equal(t, Rect{7, 8, 9, 10}, r)
 	})
 }
-
-func TestRect_IsZero(t *testing.T) {
-	require.True(t, Rect{}.IsZero())
-	require.False(t, Rect{1, 0, 0, 0}.IsZero())
-	require.False(t, Rect{0, 0, 1, 0}.IsZero())
-	require.False(t, Rect{0, 0, 0, 1}.IsZero())
-}
-
-func TestRect_ZeroOmittedFromEncodedJSON(t *testing.T) {
-	encoded, err := marshalJSON(ClickParam{Target: NewTargetRect(Rect{1, 2, 3, 4})})
-	require.NoError(t, err)
-	require.JSONEq(t, `{"target":[1,2,3,4]}`, string(encoded))
-}

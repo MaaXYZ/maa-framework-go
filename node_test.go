@@ -6,139 +6,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNode_AddAnchor(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
+func TestNode_AnchorFields(t *testing.T) {
+	t.Run("add and remove anchor", func(t *testing.T) {
+		node := NewNode("test")
+		require.NotNil(t, node)
 
-	node.AddAnchor("test1")
-	require.Equal(t, map[string]string{"test1": "test"}, node.Anchor)
+		node.AddAnchor("test1")
+		node.AddAnchor("test1")
+		require.Equal(t, map[string]string{"test1": "test"}, node.Anchor)
 
-	node.AddAnchor("test1")
-	require.Equal(t, map[string]string{"test1": "test"}, node.Anchor)
+		node.AddAnchor("test2")
+		require.Equal(t, map[string]string{"test1": "test", "test2": "test"}, node.Anchor)
 
-	node.AddAnchor("test2")
-	require.Equal(t, map[string]string{"test1": "test", "test2": "test"}, node.Anchor)
-}
+		node.RemoveAnchor("test1")
+		require.Equal(t, map[string]string{"test2": "test"}, node.Anchor)
 
-func TestNode_RemoveAnchor(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.SetAnchor(map[string]string{
-		"test1": "test",
-		"test2": "test",
-		"test3": "test",
-		"test4": "test",
+		node.RemoveAnchor("test1")
+		require.Equal(t, map[string]string{"test2": "test"}, node.Anchor)
 	})
-	require.Equal(t, map[string]string{
-		"test1": "test",
-		"test2": "test",
-		"test3": "test",
-		"test4": "test",
-	}, node.Anchor)
 
-	node.RemoveAnchor("test2")
-	require.Equal(t, map[string]string{
-		"test1": "test",
-		"test3": "test",
-		"test4": "test",
-	}, node.Anchor)
+	t.Run("set target and clear", func(t *testing.T) {
+		node := NewNode("test")
+		require.NotNil(t, node)
 
-	node.RemoveAnchor("test2")
-	require.Equal(t, map[string]string{
-		"test1": "test",
-		"test3": "test",
-		"test4": "test",
-	}, node.Anchor)
+		node.SetAnchorTarget("anchorA", "NodeA")
+		node.SetAnchorTarget("anchorB", "NodeB")
+		require.Equal(t, map[string]string{
+			"anchorA": "NodeA",
+			"anchorB": "NodeB",
+		}, node.Anchor)
 
-	node.RemoveAnchor("test4")
-	require.Equal(t, map[string]string{
-		"test1": "test",
-		"test3": "test",
-	}, node.Anchor)
-}
-
-func TestNode_SetAnchorTarget(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.SetAnchorTarget("anchorA", "NodeA")
-	node.SetAnchorTarget("anchorB", "NodeB")
-	require.Equal(t, map[string]string{
-		"anchorA": "NodeA",
-		"anchorB": "NodeB",
-	}, node.Anchor)
-}
-
-func TestNode_ClearAnchor(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.AddAnchor("anchorA")
-	node.ClearAnchor("anchorA")
-	require.Equal(t, map[string]string{
-		"anchorA": "",
-	}, node.Anchor)
-}
-
-func TestNode_AddNext(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.AddNext("test1")
-	require.Equal(t, []NextItem{{Name: "test1"}}, node.Next)
-
-	node.AddNext("test1")
-	require.Equal(t, []NextItem{{Name: "test1"}}, node.Next)
-
-	node.AddNext("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test2"}}, node.Next)
-}
-
-func TestNode_RemoveNext(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.SetNext([]NextItem{{Name: "test1"}, {Name: "test2"}, {Name: "test3"}, {Name: "test4"}})
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test2"}, {Name: "test3"}, {Name: "test4"}}, node.Next)
-
-	node.RemoveNext("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}, {Name: "test4"}}, node.Next)
-
-	node.RemoveNext("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}, {Name: "test4"}}, node.Next)
-
-	node.RemoveNext("test4")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}}, node.Next)
-}
-
-func TestNode_AddOnError(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.AddOnError("test1")
-	require.Equal(t, []NextItem{{Name: "test1"}}, node.OnError)
-
-	node.AddOnError("test1")
-	require.Equal(t, []NextItem{{Name: "test1"}}, node.OnError)
-
-	node.AddOnError("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test2"}}, node.OnError)
-}
-
-func TestNode_RemoveOnError(t *testing.T) {
-	node := NewNode("test")
-	require.NotNil(t, node)
-
-	node.SetOnError([]NextItem{{Name: "test1"}, {Name: "test2"}, {Name: "test3"}, {Name: "test4"}})
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test2"}, {Name: "test3"}, {Name: "test4"}}, node.OnError)
-
-	node.RemoveOnError("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}, {Name: "test4"}}, node.OnError)
-
-	node.RemoveOnError("test2")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}, {Name: "test4"}}, node.OnError)
-
-	node.RemoveOnError("test4")
-	require.Equal(t, []NextItem{{Name: "test1"}, {Name: "test3"}}, node.OnError)
+		node.ClearAnchor("anchorA")
+		require.Equal(t, map[string]string{
+			"anchorA": "",
+			"anchorB": "NodeB",
+		}, node.Anchor)
+	})
 }

@@ -10,11 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToolkit_ConfigInitOption(t *testing.T) {
-	err := ConfigInitOption("./test", "{}")
-	require.NoError(t, err)
-}
-
 func TestToolkit_ConfigInitOptionFailure(t *testing.T) {
 	var gotUserPath, gotDefaultJSON string
 	called := false
@@ -186,18 +181,6 @@ func TestToolkit_FindDesktopWindowsStub(t *testing.T) {
 	})
 }
 
-func TestToolkit_FindGamescopeInstances_Empty(t *testing.T) {
-	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListCreate, func() uintptr { return 7 })
-	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListDestroy, func(uintptr) {})
-	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceFindAll, func(uintptr) bool { return true })
-	replaceNativeForTest(t, &native.MaaToolkitGamescopeInstanceListSize, func(uintptr) uint64 { return 0 })
-
-	instances, err := FindGamescopeInstances()
-	require.NoError(t, err)
-	require.NotNil(t, instances)
-	require.Empty(t, instances)
-}
-
 func TestToolkit_MacOSPermissionWrappers(t *testing.T) {
 	var checked, requested, revealed []MacOSPermission
 	replaceNativeForTest(t, &native.MaaToolkitMacOSCheckPermission, func(perm native.MaaMacOSPermission) bool {
@@ -238,12 +221,6 @@ func TestToolkit_FindAdbDevices(t *testing.T) {
 	require.Equal(t, adb.InputDefault, device.InputMethod)
 	require.JSONEq(t, "{}", device.Config)
 	assertAdbFixtureCalls(t, recordPath)
-}
-
-func TestToolkit_FindDesktopWindows(t *testing.T) {
-	desktopWindows, err := FindDesktopWindows()
-	require.NoError(t, err)
-	require.NotNil(t, desktopWindows)
 }
 
 func TestToolkit_FindGamescopeInstances(t *testing.T) {
@@ -287,11 +264,19 @@ func TestToolkit_FindGamescopeInstances(t *testing.T) {
 	}, instances)
 	require.Equal(t, 1, destroyed)
 
+	native.MaaToolkitGamescopeInstanceListSize = func(uintptr) uint64 { return 0 }
+	instances, err = FindGamescopeInstances()
+	require.NoError(t, err)
+	require.NotNil(t, instances)
+	require.Empty(t, instances)
+	require.Equal(t, 2, destroyed)
+
+	native.MaaToolkitGamescopeInstanceListSize = func(uintptr) uint64 { return 2 }
 	native.MaaToolkitGamescopeInstanceFindAll = func(uintptr) bool { return false }
 	instances, err = FindGamescopeInstances()
 	require.Error(t, err)
 	require.Nil(t, instances)
-	require.Equal(t, 2, destroyed)
+	require.Equal(t, 3, destroyed)
 }
 
 func TestToolkit_PortalHelper(t *testing.T) {

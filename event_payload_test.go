@@ -341,3 +341,56 @@ func TestEvent_RuntimeObservationCorrelation(t *testing.T) {
 	_, err = tasker.GetRecognitionImageStatus(reco.RecognitionID)
 	require.Error(t, err)
 }
+
+func TestEvent_String(t *testing.T) {
+	for event, want := range map[Event]string{
+		EventResourceLoading:     "Resource.Loading",
+		EventControllerAction:    "Controller.Action",
+		EventTaskerTask:          "Tasker.Task",
+		EventContextTask:         "Context.Task",
+		EventNodePipelineNode:    "Node.PipelineNode",
+		EventNodeRecognitionNode: "Node.RecognitionNode",
+		EventNodeActionNode:      "Node.ActionNode",
+		EventNodeNextList:        "Node.NextList",
+		EventNodeRecognition:     "Node.Recognition",
+		EventNodeAction:          "Node.Action",
+		EventNodeTransition:      "Node.Transition",
+		EventNodeWaitFreezes:     "Node.WaitFreezes",
+	} {
+		t.Run(want, func(t *testing.T) {
+			require.Equal(t, want, event.String())
+		})
+	}
+}
+
+func TestEvent_StatusSuffixes(t *testing.T) {
+	cases := []struct {
+		event     Event
+		starting  string
+		succeeded string
+		failed    string
+		cancelled string
+	}{
+		{EventResourceLoading, "Resource.Loading.Starting", "Resource.Loading.Succeeded", "Resource.Loading.Failed", ""},
+		{EventNodeAction, "Node.Action.Starting", "Node.Action.Succeeded", "Node.Action.Failed", "Node.Action.Cancelled"},
+		{EventNodeWaitFreezes, "Node.WaitFreezes.Starting", "Node.WaitFreezes.Succeeded", "Node.WaitFreezes.Failed", ""},
+		{EventTaskerTask, "", "", "", "Tasker.Task.Cancelled"},
+		{EventContextTask, "", "", "", "Context.Task.Cancelled"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.event.String(), func(t *testing.T) {
+			if tc.starting != "" {
+				require.Equal(t, tc.starting, tc.event.Starting())
+			}
+			if tc.succeeded != "" {
+				require.Equal(t, tc.succeeded, tc.event.Succeeded())
+			}
+			if tc.failed != "" {
+				require.Equal(t, tc.failed, tc.event.Failed())
+			}
+			if tc.cancelled != "" {
+				require.Equal(t, tc.cancelled, tc.event.Cancelled())
+			}
+		})
+	}
+}
