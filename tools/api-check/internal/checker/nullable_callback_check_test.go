@@ -262,7 +262,7 @@ func TestRunNullableIOSCallbackMutations(t *testing.T) {
 			dir := writeRepoFixtureWith(t, map[string]string{
 				"internal/native/toolkit.go": toolkit,
 				"deps/include/ios.h":         header,
-				"toolkit_ios_device.go":      root,
+				"toolkit_xdb.go":             root,
 			})
 			code, stdout, stderr := runChecker(t, dir)
 			wantCode := 0
