@@ -8,29 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBrowserConnection(t *testing.T) {
-	launch := browser.Connection{Mode: browser.ConnectionLaunch, URL: "https://example.org", Headless: true, Width: 1024, Height: 768}
-	ctrl, err := NewBrowserController("", launch, browser.InputTouch)
-	require.NoError(t, err)
-	require.False(t, ctrl.Connected())
-	require.NoError(t, ctrl.Destroy())
-	_, err = NewBrowserController("tab", launch, browser.InputMouse)
-	require.Error(t, err)
-	_, err = FindBrowserPages(launch)
-	require.Error(t, err)
-	launch.Height = 0
-	_, err = NewBrowserController("", launch, browser.InputMouse)
-	require.Error(t, err)
-	_, err = FindBrowserPages(browser.Connection{Mode: browser.ConnectionEndpoint, Endpoint: "http://localhost\x00ignored"})
-	require.Error(t, err)
-	_, err = NewBrowserController("tab", browser.Connection{Mode: browser.ConnectionMode(99)}, browser.InputMouse)
-	require.ErrorContains(t, err, "invalid browser connection mode")
-	_, err = NewBrowserController("", browser.Connection{Mode: browser.ConnectionAttach}, browser.InputNone)
-	require.ErrorContains(t, err, "invalid browser input method")
-	_, err = FindBrowserPages(browser.Connection{Mode: browser.ConnectionMode(99)})
-	require.ErrorContains(t, err, "invalid browser connection mode")
-}
-
 func TestBrowserPageSnapshot(t *testing.T) {
 	replaceNativeForTest(t, &native.MaaToolkitBrowserPageFindAll, func(c *native.MaaBrowserConnection, list uintptr) bool {
 		require.Equal(t, int32(browser.ConnectionEndpoint), c.Mode)

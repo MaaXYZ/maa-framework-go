@@ -9,6 +9,9 @@ import (
 	"unsafe"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/controller/adb"
+	"github.com/MaaXYZ/maa-framework-go/v4/controller/browser"
+	"github.com/MaaXYZ/maa-framework-go/v4/controller/harmonyos"
+	"github.com/MaaXYZ/maa-framework-go/v4/controller/ios"
 	"github.com/MaaXYZ/maa-framework-go/v4/controller/macos"
 	"github.com/MaaXYZ/maa-framework-go/v4/controller/win32"
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/buffer"
@@ -335,6 +338,172 @@ func NewCustomController(
 	owner := newOwnedController(handle)
 	bindCustomControllerCallbacks(ctrlID, owner.state)
 	return owner, nil
+}
+
+func validBrowserConnectionMode(mode browser.ConnectionMode) bool {
+	switch mode {
+	case browser.ConnectionAttach, browser.ConnectionLaunch, browser.ConnectionEndpoint:
+		return true
+	}
+	return false
+}
+
+func browserConnection(c browser.Connection) (*native.MaaBrowserConnection, error) {
+	raw := &native.MaaBrowserConnection{Mode: int32(c.Mode), Headless: c.Headless, Width: c.Width, Height: c.Height}
+	for _, field := range []struct {
+		value string
+		dest  **byte
+	}{
+		{c.UserDataDir, &raw.UserDataDir}, {c.Endpoint, &raw.Endpoint}, {c.URL, &raw.URL}, {c.Executable, &raw.Executable},
+	} {
+		if strings.IndexByte(field.value, 0) >= 0 {
+			return nil, errors.New("browser fields must contain no NUL")
+		}
+		if field.value != "" {
+			*field.dest = &[]byte(field.value + "\x00")[0]
+		}
+	}
+	return raw, nil
+}
+
+// NewBrowserController creates an unconnected browser controller. Supply a target
+// from FindBrowserPages for Attach or Endpoint. Launch takes an empty target ID,
+// starts the browser on PostConnect and closes it on Destroy.
+func NewBrowserController(targetID string, connection browser.Connection, input browser.InputMethod) (*Controller, error) {
+	if !validBrowserConnectionMode(connection.Mode) {
+		return nil, fmt.Errorf("invalid browser connection mode %d", connection.Mode)
+	}
+	switch input {
+	case browser.InputMouse, browser.InputTouch:
+	default:
+		return nil, fmt.Errorf("invalid browser input method %d", input)
+	}
+	if strings.IndexByte(targetID, 0) >= 0 || (targetID == "") != (connection.Mode == browser.ConnectionLaunch) {
+		return nil, errors.New("invalid browser target ID for connection mode")
+	}
+	raw, err := browserConnection(connection)
+	if err != nil {
+		return nil, err
+	}
+	if err := acquireLibrary(); err != nil {
+		return nil, err
+	}
+	defer lifecycleMu.RUnlock()
+	handle := native.MaaBrowserControllerCreate(targetID, raw, uint64(input))
+	if handle == 0 {
+		return nil, errors.New("failed to create browser controller")
+	}
+	initControllerStore(handle)
+	return newOwnedController(handle), nil
+}
+
+type harmonyosControllerConfig struct {
+	screencap harmonyos.ScreencapMethod
+	input     harmonyos.InputMethod
+}
+
+// HarmonyOSControllerOption configures the methods used by a HarmonyOS controller.
+type HarmonyOSControllerOption func(*harmonyosControllerConfig)
+
+// WithHarmonyOSScreencapMethod sets the allowed screenshot methods.
+func WithHarmonyOSScreencapMethod(method harmonyos.ScreencapMethod) HarmonyOSControllerOption {
+	return func(cfg *harmonyosControllerConfig) { cfg.screencap = method }
+}
+
+// WithHarmonyOSInputMethod sets the allowed input methods.
+func WithHarmonyOSInputMethod(method harmonyos.InputMethod) HarmonyOSControllerOption {
+	return func(cfg *harmonyosControllerConfig) { cfg.input = method }
+}
+
+// NewHarmonyOSControllerWithOptions creates an unconnected HDC controller
+// with the default screenshot and input methods unless overridden. Options
+// are applied in order and nil options are ignored. Construction, serial, and
+// connection behavior follow [NewHarmonyOSController].
+func NewHarmonyOSControllerWithOptions(hdcPath, serial string, opts ...HarmonyOSControllerOption) (*Controller, error) {
+	cfg := harmonyosControllerConfig{
+		screencap: harmonyos.ScreencapDefault,
+		input:     harmonyos.InputDefault,
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+	return NewHarmonyOSController(hdcPath, serial, cfg.screencap, cfg.input, "", "")
+}
+
+// NewHarmonyOSController creates an unconnected, host-side HDC controller.
+// Supply an HDC executable on the host and call PostConnect before use. An
+// empty serial requires exactly one attached device. config must be a JSON
+// object and defaults to "{}" when empty. config and agentPath are reserved.
+// Independent touch down/move/up and key down/up are not supported.
+// Use [NewHarmonyOSControllerWithOptions] to omit the reserved arguments.
+func NewHarmonyOSController(hdcPath, serial string, screencap harmonyos.ScreencapMethod, input harmonyos.InputMethod, config, agentPath string) (*Controller, error) {
+	if hdcPath == "" || strings.IndexByte(hdcPath, 0) >= 0 {
+		return nil, errors.New("HDC executable path must be nonempty and contain no NUL")
+	}
+	for _, arg := range []string{serial, config, agentPath} {
+		if strings.IndexByte(arg, 0) >= 0 {
+			return nil, errors.New("HarmonyOS controller arguments must contain no NUL")
+		}
+	}
+	if config == "" {
+		config = "{}"
+	}
+	if err := acquireLibrary(); err != nil {
+		return nil, err
+	}
+	defer lifecycleMu.RUnlock()
+	handle := native.MaaHarmonyOSControllerCreate(hdcPath, serial, uint64(screencap), uint64(input), config, agentPath)
+	if handle == 0 {
+		return nil, errors.New("failed to create HarmonyOS controller")
+	}
+	initControllerStore(handle)
+	return newOwnedController(handle), nil
+}
+
+// NewIOSController creates an unconnected iOS controller backed by a running
+// XDeviceBridge server. udid must be nonempty and contain no NUL. Call
+// PostConnect and wait for its result before using the controller.
+//
+// config is a JSON object string; an empty string selects defaults. Supported
+// fields include server_port, wifi_address, wifi_port, shared_control,
+// max_bitrate, max_fps, and hardware_decode. XDeviceBridge owns pairing and DDI
+// preparation. Stream prefers video frames; ScreenshotService permits lossless
+// screenshot fallback. This controller works independently of the host OS.
+func NewIOSController(udid string, screencap ios.ScreencapMethod, connection ios.ConnectionMethod, config string) (*Controller, error) {
+	if udid == "" || strings.IndexByte(udid, 0) >= 0 {
+		return nil, errors.New("iOS device UDID must be nonempty and contain no NUL")
+	}
+	if strings.IndexByte(config, 0) >= 0 {
+		return nil, errors.New("iOS controller configuration must contain no NUL")
+	}
+	handle := native.MaaIOSControllerCreate(udid, uint64(screencap), int32(connection), config)
+	if handle == 0 {
+		return nil, errors.New("failed to create iOS controller")
+	}
+	initControllerStore(handle)
+	return newOwnedController(handle), nil
+}
+
+// NewIPCController creates an unconnected controller for a listening Provider.
+// connection is its UTF-8 JSON descriptor containing a loopback TCP endpoint
+// and a nonempty token. Call PostConnect to perform the handshake. Keep the
+// descriptor out of logs and saved settings.
+func NewIPCController(connection string) (*Controller, error) {
+	if connection == "" || strings.IndexByte(connection, 0) >= 0 {
+		return nil, errors.New("invalid IPC connection descriptor")
+	}
+	if err := acquireLibrary(); err != nil {
+		return nil, err
+	}
+	defer lifecycleMu.RUnlock()
+	handle := native.MaaIpcControllerCreate(connection)
+	if handle == 0 {
+		return nil, errors.New("failed to create IPC controller")
+	}
+	initControllerStore(handle)
+	return newOwnedController(handle), nil
 }
 
 // NOTE: MaaDbgController (MaaDbgControllerCreate) is intentionally NOT implemented in the Go binding.
