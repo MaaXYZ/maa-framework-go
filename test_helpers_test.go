@@ -13,6 +13,14 @@ import (
 
 const testChildKillWait = 5 * time.Second
 
+func intPointer(value int) *int {
+	return &value
+}
+
+func durationPointer(value time.Duration) *time.Duration {
+	return &value
+}
+
 func requireControllerCreateFailure(t *testing.T, create func() (*Controller, error)) {
 	t.Helper()
 	ctrl, err := create()
