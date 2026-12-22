@@ -153,7 +153,7 @@ var constantFamilySpecs = []constantFamilySpec{
 	{name: "harmonyos.input", goFile: "controller/harmonyos/harmonyos.go", goPrefix: "Input", cPrefix: "MaaHarmonyOSInputMethod_", kind: numericUnsigned, bits: 64},
 	{name: "linux.screencap", goFile: "controller/linux/linux.go", goPrefix: "Screencap", cPrefix: "MaaLinuxScreencapMethod_", kind: numericUnsigned, bits: 64},
 	{name: "linux.input", goFile: "controller/linux/linux.go", goPrefix: "Input", cPrefix: "MaaLinuxInputMethod_", kind: numericUnsigned, bits: 64},
-	{name: "macos.permission", goFile: "toolkit_macos.go", goPrefix: "MacOSPermission", cPrefix: "MaaMacOSPermission", kind: numericSigned, bits: 32, publicAliases: true},
+	{name: "macos.permission", goFile: "toolkit.go", goPrefix: "MacOSPermission", cPrefix: "MaaMacOSPermission", kind: numericSigned, bits: 32, publicAliases: true},
 	{
 		name:     "macos.screencap",
 		goFile:   "controller/macos/macos.go",

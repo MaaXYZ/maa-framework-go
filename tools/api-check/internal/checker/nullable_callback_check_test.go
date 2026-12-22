@@ -259,10 +259,15 @@ func TestRunNullableIOSCallbackMutations(t *testing.T) {
 				symbol = tt.nativeNew
 			}
 			toolkit = strings.Replace(toolkit, "var toolkitEntries = []Entry{", fmt.Sprintf("var toolkitEntries = []Entry{{&%s, %q},", symbol, symbol), 1)
+			for _, spec := range constantFamilySpecs {
+				if spec.goFile == "toolkit.go" {
+					root += fmt.Sprintf("const %sFixture = 0\n", spec.goPrefix)
+				}
+			}
 			dir := writeRepoFixtureWith(t, map[string]string{
 				"internal/native/toolkit.go": toolkit,
 				"deps/include/ios.h":         header,
-				"toolkit_xdb.go":             root,
+				"toolkit.go":                 root,
 			})
 			code, stdout, stderr := runChecker(t, dir)
 			wantCode := 0

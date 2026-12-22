@@ -133,7 +133,7 @@ func checkCallbackABICoverage(repoRoot, headerDir string, nativeFiles map[string
 			"MaaEventCallback":             "event.go",
 			"MaaCustomActionCallback":      "custom_action.go",
 			"MaaCustomRecognitionCallback": "custom_recognition.go",
-			iosDeviceCancelCallbackName:    "toolkit_xdb.go",
+			iosDeviceCancelCallbackName:    "toolkit.go",
 		}[name]
 		if path != "" {
 			source, err := parser.ParseFile(fset, filepath.Join(repoRoot, path), nil, 0)
