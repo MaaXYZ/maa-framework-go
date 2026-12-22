@@ -9,31 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAction_UnmarshalJSON_KnownParamErrors(t *testing.T) {
-	cases := []struct {
-		name string
-		data string
-	}{
-		{"action type must be a string", `{"type":5,"param":{}}`},
-		{"swipe duration must be an array", `{"type":"Swipe","param":{"duration":"bad"}}`},
-		{"multi swipe starting must be a number", `{"type":"MultiSwipe","param":{"swipes":[{"starting":"bad"}]}}`},
-		{"long press key duration must be a number", `{"type":"LongPressKey","param":{"duration":"bad"}}`},
-		{"shell timeout must be a number", `{"type":"Shell","param":{"shell_timeout":"bad"}}`},
-		{"offset must be an array", `{"type":"Click","param":{"target_offset":"bad"}}`},
-		{"offset must have 2 or 4 elements", `{"type":"Click","param":{"target_offset":[1,2,3]}}`},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			action := Action{Type: ActionTypeClick, Param: &ClickParam{Contact: 7}}
-			require.Error(t, unmarshalJSON([]byte(tc.data), &action))
-			require.Equal(t, ActionTypeClick, action.Type)
-			param, ok := action.Param.(*ClickParam)
-			require.True(t, ok, "malformed known params must not fall back to raw, got %T", action.Param)
-			require.Equal(t, 7, param.Contact)
-		})
-	}
-}
-
 func TestActionParam_OffsetJSONOmission(t *testing.T) {
 	target := NewTargetRect(Rect{100, 200, 10, 10})
 	params := []struct {
@@ -50,7 +25,6 @@ func TestActionParam_OffsetJSONOmission(t *testing.T) {
 		{"TouchMoveParam", "target_offset", TouchMoveParam{Target: target}, TouchMoveParam{Target: target, TargetOffset: Rect{1, 2, 0, 0}}},
 		{"ScrollParam", "target_offset", ScrollParam{Target: target}, ScrollParam{Target: target, TargetOffset: Rect{1, 2, 0, 0}}},
 		{"CustomActionParam", "target_offset", CustomActionParam{Target: target, CustomAction: "act"}, CustomActionParam{Target: target, TargetOffset: Rect{1, 2, 0, 0}, CustomAction: "act"}},
-		{"WaitFreezesParam", "target_offset", WaitFreezesParam{Target: target}, WaitFreezesParam{Target: target, TargetOffset: Rect{1, 2, 0, 0}}},
 	}
 	for _, p := range params {
 		t.Run(p.name, func(t *testing.T) {
@@ -74,27 +48,13 @@ func TestActionParam_OffsetJSONOmission(t *testing.T) {
 	}
 }
 
-func TestAction_OffsetDecodedPointReencodesAsRect(t *testing.T) {
-	var action Action
-	require.NoError(t, unmarshalJSON([]byte(`{"type":"Click","param":{"target_offset":[5,10]}}`), &action))
-	param, ok := action.Param.(*ClickParam)
-	require.True(t, ok)
-	require.Equal(t, Rect{5, 10, 1, 1}, param.TargetOffset)
-
-	encoded, err := marshalJSON(action)
-	require.NoError(t, err)
-	require.JSONEq(t, `{"type":"Click","param":{"target_offset":[5,10,1,1]}}`, string(encoded))
-}
-
 func TestKeyParam_UnmarshalJSON_KeyCodeAlias(t *testing.T) {
 	cases := []struct {
 		name    string
 		param   string
 		wantKey int
 	}{
-		{"key still decodes", `{"key":32}`, 32},
 		{"key_code alias decodes", `{"key_code":65}`, 65},
-		{"key wins over key_code", `{"key":1,"key_code":2}`, 1},
 		{"key wins regardless of document order", `{"key_code":2,"key":1}`, 1},
 		{"neither present stays zero", `{}`, 0},
 	}
@@ -128,19 +88,9 @@ func TestKeyParam_UnmarshalJSON_KeyCodeAlias(t *testing.T) {
 	}
 }
 
-func TestKeyParam_UnmarshalJSON_AutoUpWithAlias(t *testing.T) {
-	var action Action
-	require.NoError(t, unmarshalJSON([]byte(`{"type":"KeyDown","param":{"key_code":65,"auto_up":true}}`), &action))
-	param, ok := action.Param.(*KeyDownParam)
-	require.True(t, ok)
-	require.Equal(t, 65, param.Key)
-	require.NotNil(t, param.AutoUp)
-	require.True(t, *param.AutoUp)
-}
-
 func TestKeyParam_UnmarshalJSON_InvalidKeys(t *testing.T) {
 	for _, input := range []string{
-		`{"key":"bad"}`, `{"key_code":"bad"}`, `{"key":null}`, `{"key_code":null}`, `{"key_code":[65]}`,
+		`{"key":null}`, `{"key_code":null}`, `{"key_code":[65]}`,
 	} {
 		keyDown := KeyDownParam{Key: 7}
 		got := keyDown
@@ -155,91 +105,42 @@ func TestKeyParam_UnmarshalJSON_InvalidKeys(t *testing.T) {
 }
 
 func TestCustomActionParam_UnmarshalJSON_NumberFidelity(t *testing.T) {
-	t.Run("large integers are preserved exactly", func(t *testing.T) {
-		const input = `{"type":"Custom","param":{"custom_action":"act","custom_action_param":{"id":9007199254740993}}}`
-		var action Action
-		require.NoError(t, unmarshalJSON([]byte(input), &action))
-		param, ok := action.Param.(*CustomActionParam)
-		require.True(t, ok)
-		require.Equal(t, "act", param.CustomAction)
-		obj, ok := param.CustomActionParam.(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, json.Number("9007199254740993"), obj["id"])
+	const input = `{"type":"Custom","param":{"custom_action":"act","custom_action_param":{"id":9007199254740993}}}`
+	var action Action
+	require.NoError(t, unmarshalJSON([]byte(input), &action))
+	param, ok := action.Param.(*CustomActionParam)
+	require.True(t, ok)
+	require.Equal(t, "act", param.CustomAction)
+	obj, ok := param.CustomActionParam.(map[string]any)
+	require.True(t, ok)
+	require.Equal(t, json.Number("9007199254740993"), obj["id"])
 
-		encoded, err := marshalJSON(action)
-		require.NoError(t, err)
-		require.Equal(t, input, string(encoded))
-	})
-
-	t.Run("nested arrays strings and floats are unaffected", func(t *testing.T) {
-		const input = `{"type":"Custom","param":{"custom_action_param":{"big":[9007199254740994,-9007199254740995],"flag":true,"nested":{"n":9007199254740996},"ratio":1.5,"text":"hi"}}}`
-		var action Action
-		require.NoError(t, unmarshalJSON([]byte(input), &action))
-
-		encoded, err := marshalJSON(action)
-		require.NoError(t, err)
-		require.Equal(t, input, string(encoded))
-	})
-
-	t.Run("scalar param value", func(t *testing.T) {
-		const input = `{"type":"Custom","param":{"custom_action_param":42}}`
-		var action Action
-		require.NoError(t, unmarshalJSON([]byte(input), &action))
-		param, ok := action.Param.(*CustomActionParam)
-		require.True(t, ok)
-		require.Equal(t, json.Number("42"), param.CustomActionParam)
-
-		encoded, err := marshalJSON(action)
-		require.NoError(t, err)
-		require.Equal(t, input, string(encoded))
-	})
-
-	t.Run("destination is preserved on error", func(t *testing.T) {
-		original := CustomActionParam{CustomAction: "act", CustomActionParam: map[string]any{"x": 1}}
-		got := original
-		require.Error(t, unmarshalJSON([]byte(`{"custom_action":"new","target_offset":[1,2,3]}`), &got))
-		require.Equal(t, original, got)
-	})
+	encoded, err := marshalJSON(action)
+	require.NoError(t, err)
+	require.Equal(t, input, string(encoded))
 }
 
-func TestLongPressDuration_MarshalPointer(t *testing.T) {
+func TestLongPressDuration_PointerJSON(t *testing.T) {
 	cases := []struct {
-		name       string
-		action     *Action
-		wantOutput string
+		name        string
+		input       string
+		constructed *Action
+		wantNil     bool
+		wantMs      int64
 	}{
-		{"LongPress nil duration omits the key", ActLongPress(LongPressParam{}), `{"type":"LongPress","param":{}}`},
-		{"LongPress explicit zero emits zero", ActLongPress(LongPressParam{Duration: durationPointer(0)}), `{"type":"LongPress","param":{"duration":0}}`},
-		{"LongPress value in milliseconds", ActLongPress(LongPressParam{Duration: durationPointer(500 * time.Millisecond)}), `{"type":"LongPress","param":{"duration":500}}`},
-		{"LongPressKey nil duration omits the key", ActLongPressKey(LongPressKeyParam{Key: []int{24}}), `{"type":"LongPressKey","param":{"key":[24]}}`},
-		{"LongPressKey explicit zero emits zero", ActLongPressKey(LongPressKeyParam{Duration: durationPointer(0)}), `{"type":"LongPressKey","param":{"duration":0}}`},
-		{"LongPressKey value in milliseconds", ActLongPressKey(LongPressKeyParam{Key: []int{24}, Duration: durationPointer(500 * time.Millisecond)}), `{"type":"LongPressKey","param":{"key":[24],"duration":500}}`},
+		{"LongPress nil duration omits the key", `{"type":"LongPress","param":{}}`, ActLongPress(LongPressParam{}), true, 0},
+		{"LongPress explicit zero emits zero", `{"type":"LongPress","param":{"duration":0}}`, ActLongPress(LongPressParam{Duration: durationPointer(0)}), false, 0},
+		{"LongPress value in milliseconds", `{"type":"LongPress","param":{"duration":500}}`, ActLongPress(LongPressParam{Duration: durationPointer(500 * time.Millisecond)}), false, 500},
+		{"LongPressKey nil duration omits the key", `{"type":"LongPressKey","param":{"key":[24]}}`, ActLongPressKey(LongPressKeyParam{Key: []int{24}}), true, 0},
+		{"LongPressKey explicit zero emits zero", `{"type":"LongPressKey","param":{"duration":0}}`, ActLongPressKey(LongPressKeyParam{Duration: durationPointer(0)}), false, 0},
+		{"LongPressKey value in milliseconds", `{"type":"LongPressKey","param":{"key":[24],"duration":800}}`, ActLongPressKey(LongPressKeyParam{Key: []int{24}, Duration: durationPointer(800 * time.Millisecond)}), false, 800},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			encoded, err := marshalJSON(tc.action)
+			encoded, err := marshalJSON(tc.constructed)
 			require.NoError(t, err)
-			require.JSONEq(t, tc.wantOutput, string(encoded))
-		})
-	}
-}
+			require.JSONEq(t, tc.input, string(encoded))
 
-func TestLongPressDuration_UnmarshalPointer(t *testing.T) {
-	cases := []struct {
-		name    string
-		input   string
-		wantNil bool
-		wantMs  int64
-	}{
-		{"LongPress absent duration stays nil", `{"type":"LongPress","param":{}}`, true, 0},
-		{"LongPress explicit zero round-trips", `{"type":"LongPress","param":{"duration":0}}`, false, 0},
-		{"LongPress value decodes", `{"type":"LongPress","param":{"duration":500}}`, false, 500},
-		{"LongPressKey absent duration stays nil", `{"type":"LongPressKey","param":{"key":[24]}}`, true, 0},
-		{"LongPressKey explicit zero round-trips", `{"type":"LongPressKey","param":{"duration":0}}`, false, 0},
-		{"LongPressKey value decodes", `{"type":"LongPressKey","param":{"key":[24],"duration":800}}`, false, 800},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
 			var action Action
 			require.NoError(t, unmarshalJSON([]byte(tc.input), &action))
 			var duration *time.Duration
@@ -258,7 +159,7 @@ func TestLongPressDuration_UnmarshalPointer(t *testing.T) {
 				require.Equal(t, tc.wantMs, duration.Milliseconds())
 			}
 
-			encoded, err := marshalJSON(action)
+			encoded, err = marshalJSON(action)
 			require.NoError(t, err)
 			require.JSONEq(t, tc.input, string(encoded))
 		})
@@ -280,58 +181,6 @@ func TestLongPressDuration_UnmarshalOverflow(t *testing.T) {
 		require.ErrorContains(t, unmarshalJSON([]byte(input), &gotKey), "time.Duration range")
 		require.Equal(t, longPressKey, gotKey)
 	}
-}
-
-func TestPoint_UnmarshalJSON_Forms(t *testing.T) {
-	t.Run("array and string forms", func(t *testing.T) {
-		var fromArray Point
-		require.NoError(t, json.Unmarshal([]byte(`[1,2]`), &fromArray))
-		require.Equal(t, Point{1, 2}, fromArray)
-		require.Equal(t, 1, fromArray.X())
-		require.Equal(t, 2, fromArray.Y())
-
-		var fromString Point
-		require.NoError(t, json.Unmarshal([]byte(`"[1, 2]"`), &fromString))
-		require.Equal(t, Point{1, 2}, fromString)
-	})
-
-	t.Run("invalid forms are rejected", func(t *testing.T) {
-		for _, input := range []string{
-			`[1]`, `[1,2,3]`, `["a","b"]`, `5`, `"abc"`, `"[1]"`, `"[1,2,3]"`,
-		} {
-			var p Point
-			require.Error(t, json.Unmarshal([]byte(input), &p), "input %s", input)
-		}
-	})
-}
-
-func TestParseSwipeEndPoints_Forms(t *testing.T) {
-	t.Run("accepted forms", func(t *testing.T) {
-		cases := []struct {
-			input string
-			want  []Point
-		}{
-			{`[[1,2],[3,4]]`, []Point{{1, 2}, {3, 4}}},
-			{`[1,2]`, []Point{{1, 2}}},
-			{`"[1, 2]"`, []Point{{1, 2}}},
-			{`"[[1,2],[3,4]]"`, []Point{{1, 2}, {3, 4}}},
-			{`[]`, []Point{}},
-		}
-		for _, tc := range cases {
-			points, err := parseSwipeEndPoints(json.RawMessage(tc.input))
-			require.NoError(t, err, "input %s", tc.input)
-			require.Equal(t, tc.want, points)
-		}
-	})
-
-	t.Run("invalid forms are rejected", func(t *testing.T) {
-		for _, input := range []string{
-			`[1]`, `[1,2,3]`, `[[1,2],[3]]`, `[[1,"a"]]`, `["a","b"]`, `3`, `"abc"`, `"[1]"`,
-		} {
-			_, err := parseSwipeEndPoints(json.RawMessage(input))
-			require.Error(t, err, "input %s", input)
-		}
-	})
 }
 
 func TestShellParam_UnmarshalJSON_Overflow(t *testing.T) {

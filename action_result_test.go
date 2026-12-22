@@ -14,10 +14,10 @@ type testActionDetailFromActionAct struct {
 }
 
 type testActionDetailResult struct {
-	name   string
-	detail *ActionDetail
-	err    error
-	assert func(*testing.T, *ActionDetail)
+	name       string
+	actionType ActionType
+	detail     *ActionDetail
+	err        error
 }
 
 func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) bool {
@@ -25,7 +25,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 		name       string
 		actionType ActionType
 		param      ActionParam
-		assert     func(t *testing.T, detail *ActionDetail)
 	}
 
 	testCases := []testCase{
@@ -36,11 +35,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Target:  NewTargetRect(Rect{100, 100, 10, 10}),
 				Contact: 1,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				click, ok := detail.Result.AsClick()
-				require.True(t, ok)
-				require.NotNil(t, click)
-			},
 		},
 		{
 			name:       "long_press",
@@ -49,11 +43,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Target:   NewTargetRect(Rect{120, 110, 10, 10}),
 				Duration: durationPointer(1500 * time.Millisecond),
 				Contact:  2,
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				longPress, ok := detail.Result.AsLongPress()
-				require.True(t, ok)
-				require.NotNil(t, longPress)
 			},
 		},
 		{
@@ -66,11 +55,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				EndHold:   []time.Duration{50 * time.Millisecond},
 				OnlyHover: true,
 				Contact:   1,
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				swipe, ok := detail.Result.AsSwipe()
-				require.True(t, ok)
-				require.NotNil(t, swipe)
 			},
 		},
 		{
@@ -98,22 +82,12 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 					},
 				},
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				multiSwipe, ok := detail.Result.AsMultiSwipe()
-				require.True(t, ok)
-				require.NotNil(t, multiSwipe)
-			},
 		},
 		{
 			name:       "click_key",
 			actionType: ActionTypeClickKey,
 			param: &ClickKeyParam{
 				Key: []int{4, 5},
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				clickKey, ok := detail.Result.AsClickKey()
-				require.True(t, ok)
-				require.NotNil(t, clickKey)
 			},
 		},
 		{
@@ -122,22 +96,12 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 			param: &KeyDownParam{
 				Key: 4,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				keyDown, ok := detail.Result.AsClickKey()
-				require.True(t, ok)
-				require.NotNil(t, keyDown)
-			},
 		},
 		{
 			name:       "key_up",
 			actionType: ActionTypeKeyUp,
 			param: &KeyUpParam{
 				Key: 4,
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				keyUp, ok := detail.Result.AsClickKey()
-				require.True(t, ok)
-				require.NotNil(t, keyUp)
 			},
 		},
 		{
@@ -147,22 +111,12 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Key:      []int{24},
 				Duration: durationPointer(800 * time.Millisecond),
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				longPressKey, ok := detail.Result.AsLongPressKey()
-				require.True(t, ok)
-				require.NotNil(t, longPressKey)
-			},
 		},
 		{
 			name:       "input_text",
 			actionType: ActionTypeInputText,
 			param: &InputTextParam{
 				InputText: "Hello",
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				inputText, ok := detail.Result.AsInputText()
-				require.True(t, ok)
-				require.NotNil(t, inputText)
 			},
 		},
 		{
@@ -171,22 +125,12 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 			param: &StartAppParam{
 				Package: "com.android.settings",
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				startApp, ok := detail.Result.AsApp()
-				require.True(t, ok)
-				require.NotNil(t, startApp)
-			},
 		},
 		{
 			name:       "stop_app",
 			actionType: ActionTypeStopApp,
 			param: &StopAppParam{
 				Package: "com.android.settings",
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				stopApp, ok := detail.Result.AsApp()
-				require.True(t, ok)
-				require.NotNil(t, stopApp)
 			},
 		},
 		{
@@ -197,11 +141,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Dx:     120,
 				Dy:     -240,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				scroll, ok := detail.Result.AsScroll()
-				require.True(t, ok)
-				require.NotNil(t, scroll)
-			},
 		},
 		{
 			name:       "screencap",
@@ -210,15 +149,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Filename: "test_capture",
 				Format:   "jpg",
 				Quality:  85,
-			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				screencap, ok := detail.Result.AsScreencap()
-				require.True(t, ok)
-				require.NotNil(t, screencap)
-				require.NotEmpty(t, screencap.Filepath)
-				require.Equal(t, "jpg", screencap.Format)
-				require.Equal(t, 85, screencap.Quality)
-				require.True(t, screencap.Success)
 			},
 		},
 		{
@@ -229,11 +159,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Pressure: 500,
 				Contact:  0,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				touchDown, ok := detail.Result.AsTouch()
-				require.True(t, ok)
-				require.NotNil(t, touchDown)
-			},
 		},
 		{
 			name:       "touch_move",
@@ -243,11 +168,6 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 				Pressure: 700,
 				Contact:  0,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				touchMove, ok := detail.Result.AsTouch()
-				require.True(t, ok)
-				require.NotNil(t, touchMove)
-			},
 		},
 		{
 			name:       "touch_up",
@@ -255,18 +175,13 @@ func (a *testActionDetailFromActionAct) Run(ctx *Context, arg *CustomActionArg) 
 			param: &TouchUpParam{
 				Contact: 0,
 			},
-			assert: func(t *testing.T, detail *ActionDetail) {
-				touchUp, ok := detail.Result.AsTouch()
-				require.True(t, ok)
-				require.NotNil(t, touchUp)
-			},
 		},
 	}
 
 	results := make([]testActionDetailResult, 0, len(testCases))
 	for _, tc := range testCases {
 		detail, err := ctx.RunActionDirect(tc.actionType, tc.param, arg.Box, arg.RecognitionDetail)
-		results = append(results, testActionDetailResult{tc.name, detail, err, tc.assert})
+		results = append(results, testActionDetailResult{name: tc.name, actionType: tc.actionType, detail: detail, err: err})
 	}
 	a.results <- results
 
@@ -333,8 +248,17 @@ func TestActionDetail_ResultMatchesRaw(t *testing.T) {
 				require.NotNil(t, result.detail)
 				require.NotEmpty(t, result.detail.DetailJson)
 				require.NotNil(t, result.detail.Result)
+				require.Equal(t, result.actionType, result.detail.Result.Type())
 				requireActionResultMatchesRaw(t, result.detail)
-				result.assert(t, result.detail)
+				if result.actionType == ActionTypeScreencap {
+					screencap, ok := result.detail.Result.AsScreencap()
+					require.True(t, ok)
+					require.NotNil(t, screencap)
+					require.NotEmpty(t, screencap.Filepath)
+					require.Equal(t, "jpg", screencap.Format)
+					require.Equal(t, 85, screencap.Quality)
+					require.True(t, screencap.Success)
+				}
 			})
 		}
 	default:
@@ -342,10 +266,56 @@ func TestActionDetail_ResultMatchesRaw(t *testing.T) {
 	}
 }
 
-func TestParseActionResultNullDetail(t *testing.T) {
-	result, err := parseActionResult(string(ActionTypeSwipe), "null")
-	require.NoError(t, err)
-	require.Nil(t, result)
+func TestPoint_UnmarshalJSON_Forms(t *testing.T) {
+	t.Run("array and string forms", func(t *testing.T) {
+		var fromArray Point
+		require.NoError(t, json.Unmarshal([]byte(`[1,2]`), &fromArray))
+		require.Equal(t, Point{1, 2}, fromArray)
+		require.Equal(t, 1, fromArray.X())
+		require.Equal(t, 2, fromArray.Y())
+
+		var fromString Point
+		require.NoError(t, json.Unmarshal([]byte(`"[1, 2]"`), &fromString))
+		require.Equal(t, Point{1, 2}, fromString)
+	})
+
+	t.Run("invalid forms are rejected", func(t *testing.T) {
+		for _, input := range []string{
+			`[1]`, `[1,2,3]`, `["a","b"]`, `5`, `"abc"`, `"[1]"`, `"[1,2,3]"`,
+		} {
+			var p Point
+			require.Error(t, json.Unmarshal([]byte(input), &p), "input %s", input)
+		}
+	})
+}
+
+func TestParseSwipeEndPoints_Forms(t *testing.T) {
+	t.Run("accepted forms", func(t *testing.T) {
+		cases := []struct {
+			input string
+			want  []Point
+		}{
+			{`[[1,2],[3,4]]`, []Point{{1, 2}, {3, 4}}},
+			{`[1,2]`, []Point{{1, 2}}},
+			{`"[1, 2]"`, []Point{{1, 2}}},
+			{`"[[1,2],[3,4]]"`, []Point{{1, 2}, {3, 4}}},
+			{`[]`, []Point{}},
+		}
+		for _, tc := range cases {
+			points, err := parseSwipeEndPoints(json.RawMessage(tc.input))
+			require.NoError(t, err, "input %s", tc.input)
+			require.Equal(t, tc.want, points)
+		}
+	})
+
+	t.Run("invalid forms are rejected", func(t *testing.T) {
+		for _, input := range []string{
+			`[1]`, `[1,2,3]`, `[[1,2],[3]]`, `[[1,"a"]]`, `["a","b"]`, `3`, `"abc"`, `"[1]"`,
+		} {
+			_, err := parseSwipeEndPoints(json.RawMessage(input))
+			require.Error(t, err, "input %s", input)
+		}
+	})
 }
 
 func TestSwipeActionResult_EndRoundTrip(t *testing.T) {
@@ -353,7 +323,9 @@ func TestSwipeActionResult_EndRoundTrip(t *testing.T) {
 		t.Helper()
 		encoded, err := json.Marshal(result)
 		require.NoError(t, err)
-		var wire swipeActionResultWire
+		var wire struct {
+			End json.RawMessage `json:"end"`
+		}
 		require.NoError(t, json.Unmarshal(encoded, &wire))
 		return string(wire.End)
 	}
@@ -378,17 +350,12 @@ func TestSwipeActionResult_EndRoundTrip(t *testing.T) {
 	})
 
 	t.Run("malformed detail leaves the destination unchanged", func(t *testing.T) {
-		before := SwipeActionResult{
-			Begin:     Point{9, 8},
-			End:       []Point{{7, 6}},
-			EndHold:   []int{5},
-			Duration:  []int{4},
-			OnlyHover: true,
-			Starting:  3,
-			Contact:   2,
-			Pressure:  1,
-		}
-		before.endRaw = json.RawMessage(`[[1,2]]`)
+		var before SwipeActionResult
+		require.NoError(t, json.Unmarshal([]byte(
+			`{"begin":[9,8],"end":[7,6],"end_hold":[5],"duration":[4],"only_hover":true,"starting":3,"contact":2,"pressure":1}`),
+			&before))
+		require.Equal(t, []Point{{7, 6}}, before.End)
+
 		for _, input := range []string{
 			`{"begin":[1,2],"end":[["bad"]]}`, // end parse fails after wire decode
 			`{"begin":"bad","end":[]}`,        // wire decode fails
@@ -397,6 +364,7 @@ func TestSwipeActionResult_EndRoundTrip(t *testing.T) {
 			require.Error(t, json.Unmarshal([]byte(input), &result), "input %s", input)
 			require.Equal(t, before, result, "input %s", input)
 		}
+		require.JSONEq(t, "[7,6]", encodedEnd(t, &before), "failed decodes must preserve the retained raw end")
 	})
 }
 
@@ -470,10 +438,22 @@ func TestActionResult_AsAccessorMatrix(t *testing.T) {
 	}
 }
 
-func TestParseActionResult_Errors(t *testing.T) {
-	_, err := parseActionResult("FutureAction", `{"value":1}`)
-	require.ErrorContains(t, err, "unknown action result type")
+func TestParseActionResult_EmptyAndErrorDetails(t *testing.T) {
+	t.Run("empty details yield nil", func(t *testing.T) {
+		for _, detail := range []string{"", "{}", "null"} {
+			result, err := parseActionResult(string(ActionTypeSwipe), detail)
+			require.NoError(t, err, "detail %q", detail)
+			require.Nil(t, result, "detail %q", detail)
+		}
+	})
 
-	_, err = parseActionResult(string(ActionTypeClick), `{"point":"bad"}`)
-	require.Error(t, err, "malformed detail must be rejected")
+	t.Run("unknown action type", func(t *testing.T) {
+		_, err := parseActionResult("FutureAction", `{"value":1}`)
+		require.ErrorContains(t, err, "unknown action result type")
+	})
+
+	t.Run("malformed detail", func(t *testing.T) {
+		_, err := parseActionResult(string(ActionTypeClick), `{"point":"bad"}`)
+		require.Error(t, err, "malformed detail must be rejected")
+	})
 }
