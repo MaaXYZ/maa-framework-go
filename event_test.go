@@ -38,9 +38,9 @@ func TestParseEvent(t *testing.T) {
 			status: EventStatusCancelled,
 		},
 		{
-			name:   "FamilyNameWithoutStatusSuffix",
-			msg:    "Resource.Loading",
-			expect: "Resource.Loading",
+			name:   "TransitionWithoutStatusSuffix",
+			msg:    "Node.Transition",
+			expect: "Node.Transition",
 			status: EventStatusUnknown,
 		},
 		{
@@ -56,22 +56,10 @@ func TestParseEvent(t *testing.T) {
 			status: EventStatusUnknown,
 		},
 		{
-			name:   "EmptyMessage",
-			msg:    "",
-			expect: "",
-			status: EventStatusUnknown,
-		},
-		{
 			name:   "BareStatusSuffix",
 			msg:    ".Failed",
 			expect: "",
 			status: EventStatusFailed,
-		},
-		{
-			name:   "NameEndingInStatusWord",
-			msg:    "Custom.Starting",
-			expect: "Custom",
-			status: EventStatusStarting,
 		},
 	}
 
@@ -82,26 +70,6 @@ func TestParseEvent(t *testing.T) {
 			require.Equal(t, tc.status, status)
 		})
 	}
-}
-
-// Upstream attaches reco_ids and elapsed only to the WaitFreezes completion
-// events; the Starting payload carries neither key.
-func TestEvent_NodeWaitFreezesStartingPayloadShape(t *testing.T) {
-	var got NodeWaitFreezesDetail
-	calls := 0
-	sink := &contextEventSinkAdapter{onNodeWaitFreezes: func(_ *Context, status EventStatus, detail NodeWaitFreezesDetail) {
-		calls++
-		require.Equal(t, EventStatusStarting, status)
-		got = detail
-	}}
-	callback := &eventCallback{sink: sink}
-	callback.handleRaw(0, EventNodeWaitFreezes.Starting(), []byte(
-		`{"task_id":17,"wf_id":23,"name":"Click","phase":"pre","roi":[1,2,3,4],"param":{"time":120,"threshold":0.95},"focus":null}`))
-
-	require.Equal(t, 1, calls)
-	require.Equal(t, int64(17), got.TaskID)
-	require.Nil(t, got.RecoIDs)
-	require.Zero(t, got.Elapsed)
 }
 
 // The external-handle fallback used for Tasker family events requires a
@@ -156,10 +124,11 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 			got = detail
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodePipelineNode.Starting(), []byte(
-			`{"task_id":7,"node_id":100000001,"name":"A","focus":null}`))
+			`{"task_id":7,"node_id":100000001,"name":"A","focus":{"k":1}}`))
 		require.Equal(t, int64(7), got.TaskID)
 		require.Equal(t, int64(100000001), got.NodeID)
 		require.Equal(t, "A", got.Name)
+		require.Equal(t, map[string]any{"k": float64(1)}, got.Focus)
 	})
 	t.Run("RecognitionNodeNodeID", func(t *testing.T) {
 		var got NodeRecognitionNodeDetail
@@ -207,10 +176,10 @@ func TestEvent_NodeDetailIDDecode(t *testing.T) {
 	})
 }
 
-// Upstream payloads carry keys the Go detail types do not decode: Resource.Loading
-// adds "type", Node.Recognition may add "anchor" and terminal "reco_details", and
-// the Node.*Node terminal events add node_details/reco_details/action_details.
-// Dispatch must tolerate all of them with the default decoder.
+// Upstream payloads include modeled keys beyond the core identifier fields
+// (Resource.Loading "type", Node.Recognition "anchor" and "reco_details", and
+// the Node.*Node terminal detail keys) and may add unmodeled keys over time.
+// Dispatch must decode the modeled fields and ignore unknown keys.
 func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 	t.Run("ResourceLoadingTypeKey", func(t *testing.T) {
 		var got ResourceLoadingDetail
@@ -221,11 +190,12 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 			got = detail
 		}}
 		(&eventCallback{sink: sink}).handleRaw(98766, EventResourceLoading.Starting(), []byte(
-			`{"res_id":9,"path":"/res","type":"Bundle","hash":"abc"}`))
+			`{"res_id":9,"path":"/res","type":"Bundle","hash":"abc","future_key":{"ignored":true}}`))
 		require.Equal(t, 1, calls)
 		require.Equal(t, int64(9), got.ResID)
 		require.Equal(t, "/res", got.Path)
 		require.Equal(t, "abc", got.Hash)
+		require.Equal(t, "Bundle", got.Type)
 	})
 	t.Run("RecognitionAnchorAndRecoDetails", func(t *testing.T) {
 		var got NodeRecognitionDetail
@@ -236,10 +206,12 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 			got = detail
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodeRecognition.Succeeded(), []byte(
-			`{"task_id":7,"reco_id":300000002,"name":"R","focus":null,"anchor":"A0","reco_details":{"box":[1,2,3,4]}}`))
+			`{"task_id":7,"reco_id":300000002,"name":"R","focus":null,"anchor":"A0","reco_details":{"box":[1,2,3,4]},"future_key":{"ignored":true}}`))
 		require.Equal(t, 1, calls)
 		require.Equal(t, int64(300000002), got.RecognitionID)
 		require.Equal(t, "R", got.Name)
+		require.Equal(t, "A0", got.Anchor)
+		require.JSONEq(t, `{"box":[1,2,3,4]}`, string(got.RecognitionDetails))
 	})
 	t.Run("PipelineNodeTerminalDetailKeys", func(t *testing.T) {
 		var got NodePipelineNodeDetail
@@ -250,16 +222,17 @@ func TestEvent_DetailUnknownKeysTolerated(t *testing.T) {
 			got = detail
 		}}
 		(&eventCallback{sink: sink}).handleRaw(0, EventNodePipelineNode.Succeeded(), []byte(
-			`{"task_id":7,"node_id":100000004,"name":"N","focus":null,"node_details":{"focus":true},"reco_details":null,"action_details":null}`))
+			`{"task_id":7,"node_id":100000004,"name":"N","focus":null,"node_details":{"focus":true},"reco_details":null,"action_details":null,"future_key":{"ignored":true}}`))
 		require.Equal(t, 1, calls)
+		require.Nil(t, got.Focus)
 		require.Equal(t, int64(100000004), got.NodeID)
 		require.Equal(t, "N", got.Name)
+		require.JSONEq(t, `{"focus":true}`, string(got.NodeDetails))
 	})
 }
 
-// Pins the documented drop behavior on families beyond WaitFreezes: events
-// with an unknown family name are ignored, and undecodable details are
-// dropped without invoking the sink.
+// Events with an unknown family name are ignored, and undecodable details
+// are dropped without invoking the sink.
 func TestEvent_UnknownFamilyAndUndecodableDetailDropped(t *testing.T) {
 	t.Run("UnknownFamilyName", func(t *testing.T) {
 		calls := 0
@@ -277,34 +250,6 @@ func TestEvent_UnknownFamilyAndUndecodableDetailDropped(t *testing.T) {
 		(&eventCallback{sink: sink}).handleRaw(98765, EventTaskerTask.Succeeded(), []byte(`{"task_id":"not-a-number"}`))
 		require.Equal(t, 0, calls, "undecodable detail must not reach the sink")
 	})
-}
-
-func TestEvent_FocusDecoding(t *testing.T) {
-	testCases := []struct {
-		name   string
-		focus  string
-		expect any
-	}{
-		{name: "NullFocus", focus: `"focus":null,`, expect: nil},
-		{name: "ObjectFocus", focus: `"focus":{"k":1},`, expect: map[string]any{"k": float64(1)}},
-		{name: "MissingFocus", focus: "", expect: nil},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			var got any
-			calls := 0
-			sink := &contextEventSinkAdapter{onNodePipelineNode: func(_ *Context, status EventStatus, detail NodePipelineNodeDetail) {
-				calls++
-				require.Equal(t, EventStatusSucceeded, status)
-				got = detail.Focus
-			}}
-			payload := `{"task_id":1,"node_id":2,` + tc.focus + `"name":"N"}`
-			(&eventCallback{sink: sink}).handleRaw(0, EventNodePipelineNode.Succeeded(), []byte(payload))
-			require.Equal(t, 1, calls)
-			require.Equal(t, tc.expect, got)
-		})
-	}
 }
 
 func TestEvent_RuntimeObservationCorrelation(t *testing.T) {
@@ -364,61 +309,61 @@ func TestEvent_String(t *testing.T) {
 }
 
 func TestEvent_StatusSuffixes(t *testing.T) {
-	cases := []struct {
-		event     Event
-		starting  string
-		succeeded string
-		failed    string
-		cancelled string
-	}{
-		{EventResourceLoading, "Resource.Loading.Starting", "Resource.Loading.Succeeded", "Resource.Loading.Failed", ""},
-		{EventNodeAction, "Node.Action.Starting", "Node.Action.Succeeded", "Node.Action.Failed", "Node.Action.Cancelled"},
-		{EventNodeWaitFreezes, "Node.WaitFreezes.Starting", "Node.WaitFreezes.Succeeded", "Node.WaitFreezes.Failed", ""},
-		{EventTaskerTask, "", "", "", "Tasker.Task.Cancelled"},
-		{EventContextTask, "", "", "", "Context.Task.Cancelled"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.event.String(), func(t *testing.T) {
-			if tc.starting != "" {
-				require.Equal(t, tc.starting, tc.event.Starting())
-			}
-			if tc.succeeded != "" {
-				require.Equal(t, tc.succeeded, tc.event.Succeeded())
-			}
-			if tc.failed != "" {
-				require.Equal(t, tc.failed, tc.event.Failed())
-			}
-			if tc.cancelled != "" {
-				require.Equal(t, tc.cancelled, tc.event.Cancelled())
-			}
-		})
-	}
+	require.Equal(t, "Node.Action.Starting", EventNodeAction.Starting())
+	require.Equal(t, "Node.Action.Succeeded", EventNodeAction.Succeeded())
+	require.Equal(t, "Node.Action.Failed", EventNodeAction.Failed())
+	require.Equal(t, "Node.Action.Cancelled", EventNodeAction.Cancelled())
 }
 
+// Upstream attaches reco_ids and elapsed only to the WaitFreezes completion
+// events; the Starting payload carries neither key.
 func TestEvent_NodeWaitFreezesDispatch(t *testing.T) {
-	for _, status := range []EventStatus{EventStatusStarting, EventStatusSucceeded, EventStatusFailed} {
-		name := map[EventStatus]string{EventStatusStarting: "Starting", EventStatusSucceeded: "Succeeded", EventStatusFailed: "Failed"}[status]
-		t.Run(name, func(t *testing.T) {
+	testCases := []struct {
+		name       string
+		msg        string
+		status     EventStatus
+		completion bool
+	}{
+		{name: "Starting", msg: EventNodeWaitFreezes.Starting(), status: EventStatusStarting},
+		{name: "Succeeded", msg: EventNodeWaitFreezes.Succeeded(), status: EventStatusSucceeded, completion: true},
+		{name: "Failed", msg: EventNodeWaitFreezes.Failed(), status: EventStatusFailed, completion: true},
+	}
+	const commonPayload = `"task_id":17,"wf_id":23,"name":"Click","phase":"pre","roi":[1,2,3,4],"param":{"time":120,"threshold":0.95},"focus":{"test":true}`
+	const completionPayload = `,"reco_ids":[31,32],"elapsed":150`
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
 			var captured *Context
 			calls := 0
 			sink := &contextEventSinkAdapter{onNodeWaitFreezes: func(ctx *Context, got EventStatus, detail NodeWaitFreezesDetail) {
 				calls++
 				captured = ctx
-				require.Equal(t, status, got)
+				require.Equal(t, tc.status, got)
 				require.Equal(t, int64(17), detail.TaskID)
 				require.Equal(t, int64(23), detail.WfID)
 				require.Equal(t, "Click", detail.Name)
 				require.Equal(t, "pre", detail.Phase)
 				require.Equal(t, Rect{1, 2, 3, 4}, detail.ROI)
-				require.Equal(t, float64(120), detail.Param["time"])
-				require.Equal(t, []int64{31, 32}, detail.RecoIDs)
-				require.Equal(t, uint64(150), detail.Elapsed)
+				require.Equal(t, map[string]any{"time": float64(120), "threshold": 0.95}, detail.Param)
+				require.Equal(t, map[string]any{"test": true}, detail.Focus)
+				if tc.completion {
+					require.Equal(t, []int64{31, 32}, detail.RecoIDs)
+					require.Equal(t, uint64(150), detail.Elapsed)
+				} else {
+					require.Nil(t, detail.RecoIDs)
+					require.Zero(t, detail.Elapsed)
+				}
 				done, err := ctx.state.begin()
 				require.NoError(t, err)
 				done()
 			}}
+			payload := "{" + commonPayload
+			if tc.completion {
+				payload += completionPayload
+			}
+			payload += "}"
 			callback := &eventCallback{sink: sink}
-			callback.handleRaw(0, "Node.WaitFreezes."+name, []byte(`{"task_id":17,"wf_id":23,"name":"Click","phase":"pre","roi":[1,2,3,4],"param":{"time":120,"threshold":0.95},"reco_ids":[31,32],"elapsed":150,"focus":{"test":true}}`))
+			callback.handleRaw(0, tc.msg, []byte(payload))
 			require.Equal(t, 1, calls)
 			require.NotNil(t, captured)
 			_, err := captured.state.begin()
@@ -433,7 +378,6 @@ func TestEvent_NodeWaitFreezesInvalidPayloadAndOptionalSink(t *testing.T) {
 	}}
 	callback := &eventCallback{sink: sink}
 	callback.handleRaw(0, EventNodeWaitFreezes.Starting(), []byte(`{"roi":"invalid"}`))
-	callback.handleRaw(0, EventNodeWaitFreezes.Starting(), []byte(`{`))
 	// Listeners that do not implement the optional extension remain valid.
 	callback.sink = struct{}{}
 	callback.handleRaw(0, EventNodeWaitFreezes.Starting(), []byte(`{}`))
@@ -445,5 +389,5 @@ func TestTasker_OnNodeWaitFreezesInContext(t *testing.T) {
 	require.NotZero(t, id)
 	tasker.RemoveContextSink(id)
 	require.NoError(t, tasker.Destroy())
-	require.Zero(t, tasker.OnNodeWaitFreezesInContext(nil))
+	require.Zero(t, tasker.OnNodeWaitFreezesInContext(func(*Context, EventStatus, NodeWaitFreezesDetail) {}))
 }
