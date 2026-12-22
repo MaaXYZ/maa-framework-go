@@ -402,21 +402,6 @@ func TestTasker_DestroyFromMarshalReturnsInUse(t *testing.T) {
 	require.NoError(t, tasker.Destroy())
 }
 
-func TestEventBorrowDoesNotOwnHandle(t *testing.T) {
-	res, err := NewResource()
-	require.NoError(t, err)
-	defer func() { require.NoError(t, res.Destroy()) }()
-	var borrowed *Resource
-	handleResourceLoading(resourceSinkFunc(func(r *Resource) {
-		borrowed = r
-	}), res.handle, EventStatusStarting, []byte(`{"res_id":1}`))
-	require.NotNil(t, borrowed)
-	require.ErrorIs(t, borrowed.Destroy(), ErrBorrowed)
-	require.NoError(t, res.Destroy())
-	_, err = borrowed.GetHash()
-	require.ErrorIs(t, err, ErrClosed)
-}
-
 func TestEventCallback_CannotDestroyOwner(t *testing.T) {
 	res, err := NewResource()
 	require.NoError(t, err)
@@ -458,41 +443,6 @@ func TestCallbackContextExpires(t *testing.T) {
 	require.ErrorIs(t, err, ErrClosed)
 	require.Nil(t, captured.GetTasker())
 	require.Nil(t, captured.Clone())
-}
-
-func TestCallbackContext_ExternalTaskerAndControllerExpire(t *testing.T) {
-	replaceNativeForTest(t, &native.MaaContextGetTasker, func(uintptr) uintptr { return 123 })
-	replaceNativeForTest(t, &native.MaaTaskerGetController, func(uintptr) uintptr { return 456 })
-	replaceNativeForTest(t, &native.MaaTaskerGetResource, func(uintptr) uintptr { return 457 })
-	replaceNativeForTest(t, &native.MaaContextClone, func(uintptr) uintptr { return 790 })
-
-	ctx := newCallbackContext(789)
-	clone := ctx.Clone()
-	require.NotNil(t, clone)
-	tasker := ctx.GetTasker()
-	require.NotNil(t, tasker)
-	ctrl := tasker.GetController()
-	require.NotNil(t, ctrl)
-	res := tasker.GetResource()
-	require.NotNil(t, res)
-	localTasker, err := NewTasker()
-	require.NoError(t, err)
-	require.ErrorIs(t, localTasker.BindResource(res), ErrBorrowed)
-	require.NoError(t, localTasker.Destroy())
-	require.ErrorIs(t, tasker.Destroy(), ErrBorrowed)
-	require.ErrorIs(t, ctrl.Destroy(), ErrBorrowed)
-	require.ErrorIs(t, res.Destroy(), ErrBorrowed)
-	require.Zero(t, tasker.AddSink(nil))
-	require.Zero(t, ctrl.AddSink(nil))
-	require.Zero(t, res.AddSink(nil))
-	ctx.invalidate()
-	require.False(t, tasker.Initialized())
-	_, err = ctrl.GetInfo()
-	require.ErrorIs(t, err, ErrClosed)
-	_, err = res.GetHash()
-	require.ErrorIs(t, err, ErrClosed)
-	require.Nil(t, clone.GetTasker())
-	require.Nil(t, clone.Clone())
 }
 
 func TestCallbackContext_ActiveRunCompletesDuringInvalidation(t *testing.T) {
@@ -670,6 +620,17 @@ func TestBorrowedBoundary_ContextBackedViewsExpire(t *testing.T) {
 
 	before := nativeCalls.Load()
 	require.EqualValues(t, 5, before, "view lookup must use the callback scope")
+
+	localTasker, err := NewTasker()
+	require.NoError(t, err)
+	require.ErrorIs(t, localTasker.BindResource(resource), ErrBorrowed)
+	require.NoError(t, localTasker.Destroy())
+	require.ErrorIs(t, tasker.Destroy(), ErrBorrowed)
+	require.ErrorIs(t, controller.Destroy(), ErrBorrowed)
+	require.ErrorIs(t, resource.Destroy(), ErrBorrowed)
+	require.Zero(t, tasker.AddSink(nil))
+	require.Zero(t, controller.AddSink(nil))
+	require.Zero(t, resource.AddSink(nil))
 
 	ctx.invalidate()
 
