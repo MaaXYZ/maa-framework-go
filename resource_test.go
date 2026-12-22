@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
+	"github.com/MaaXYZ/maa-framework-go/v4/internal/store"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,6 +37,19 @@ func clearResourceEventually(t *testing.T, res *Resource) {
 func TestNewResource(t *testing.T) {
 	res := createResource(t)
 	res.Destroy()
+}
+
+func TestResource_InvalidJobCloseChecksLoader(t *testing.T) {
+	res, err := NewResource()
+	require.NoError(t, err)
+	var idle atomic.Bool
+	replaceNativeForTest(t, &native.MaaResourceStatus, func(uintptr, int64) int32 { return int32(StatusInvalid) })
+	replaceNativeForTest(t, &native.MaaResourceClear, func(uintptr) bool { return idle.Load() })
+	job := newJob(1, res.status, res.wait, res.state)
+	require.Equal(t, StatusInvalid, job.Status())
+	require.ErrorIs(t, res.Destroy(), ErrInUse)
+	idle.Store(true)
+	require.NoError(t, res.Destroy())
 }
 
 type testResourceTestRec struct {
@@ -606,6 +620,87 @@ func bindTaskerWithBlankControllerForTest(t *testing.T) (*Resource, *Tasker) {
 	return res, tasker
 }
 
+func TestResource_CustomRegistrationTransactions(t *testing.T) {
+	res, err := NewResource()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, res.Destroy()) })
+	for _, tc := range []struct {
+		name       string
+		register   func() error
+		unregister func() error
+		clear      func() error
+		exists     func(uint64) bool
+		stored     func() uint64
+		stub       func(*testing.T, func(uintptr) bool, func() bool)
+	}{
+		{"Action", func() error {
+			return res.RegisterCustomAction("test", CustomActionFunc(func(*Context, *CustomActionArg) bool { return true }))
+		},
+			func() error { return res.UnregisterCustomAction("test") }, res.ClearCustomAction,
+			func(id uint64) bool {
+				customActionRunnerCallbackAgentsMutex.RLock()
+				defer customActionRunnerCallbackAgentsMutex.RUnlock()
+				_, ok := customActionRunnerCallbackAgents[id]
+				return ok
+			},
+			func() (id uint64) {
+				store.ResStore.Update(res.handle, func(v *store.ResStoreValue) { id = v.CustomActionsCallbackID["test"] })
+				return
+			},
+			func(t *testing.T, reg func(uintptr) bool, accept func() bool) {
+				replaceNativeForTest(t, &native.MaaResourceRegisterCustomAction, func(_ uintptr, _ string, _ native.MaaCustomActionCallback, id uintptr) bool { return reg(id) })
+				replaceNativeForTest(t, &native.MaaResourceUnregisterCustomAction, func(uintptr, string) bool { return accept() })
+				replaceNativeForTest(t, &native.MaaResourceClearCustomAction, func(uintptr) bool { return accept() })
+			}},
+		{"Recognition", func() error {
+			return res.RegisterCustomRecognition("test", CustomRecognitionFunc(func(*Context, *CustomRecognitionArg) (*CustomRecognitionResult, bool) { return nil, true }))
+		},
+			func() error { return res.UnregisterCustomRecognition("test") }, res.ClearCustomRecognition,
+			func(id uint64) bool {
+				customRecognitionRunnerCallbackAgentsMutex.RLock()
+				defer customRecognitionRunnerCallbackAgentsMutex.RUnlock()
+				_, ok := customRecognitionRunnerCallbackAgents[id]
+				return ok
+			},
+			func() (id uint64) {
+				store.ResStore.Update(res.handle, func(v *store.ResStoreValue) { id = v.CustomRecognizersCallbackID["test"] })
+				return
+			},
+			func(t *testing.T, reg func(uintptr) bool, accept func() bool) {
+				replaceNativeForTest(t, &native.MaaResourceRegisterCustomRecognition, func(_ uintptr, _ string, _ native.MaaCustomRecognitionCallback, id uintptr) bool { return reg(id) })
+				replaceNativeForTest(t, &native.MaaResourceUnregisterCustomRecognition, func(uintptr, string) bool { return accept() })
+				replaceNativeForTest(t, &native.MaaResourceClearCustomRecognition, func(uintptr) bool { return accept() })
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			accept := true
+			var attempted uint64
+			tc.stub(t, func(id uintptr) bool { attempted = uint64(id); return accept }, func() bool { return accept })
+			require.NoError(t, tc.register())
+			first := tc.stored()
+			accept = false
+			require.Error(t, tc.register())
+			require.False(t, tc.exists(attempted))
+			require.Error(t, tc.unregister())
+			require.Error(t, tc.clear())
+			require.Equal(t, first, tc.stored())
+			require.True(t, tc.exists(first))
+			accept = true
+			require.NoError(t, tc.unregister())
+			require.NoError(t, tc.unregister())
+			require.Zero(t, tc.stored())
+			require.False(t, tc.exists(first))
+			require.NoError(t, tc.register())
+			require.Equal(t, attempted, tc.stored())
+			require.True(t, tc.exists(attempted))
+			require.NoError(t, tc.clear())
+			require.NoError(t, tc.clear())
+			require.Zero(t, tc.stored())
+			require.False(t, tc.exists(attempted))
+		})
+	}
+}
+
 func TestResource_DuplicateCustomRegistrationRejected(t *testing.T) {
 	t.Run("SameNameRecognition", func(t *testing.T) {
 		res, tasker := bindTaskerWithBlankControllerForTest(t)
@@ -798,6 +893,53 @@ func (r *resourceLoadingRecorder) snapshot() []resourceLoadingEvent {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]resourceLoadingEvent(nil), r.events...)
+}
+
+func TestResource_SinkTransactions(t *testing.T) {
+	res, err := NewResource()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, res.Destroy()) })
+	before := eventCallbackCount()
+	entered, release := make(chan struct{}), make(chan struct{})
+	unblock := jobConcurrencyRelease(release)
+	defer unblock()
+	var mu sync.Mutex
+	registered := make(map[int64]uintptr)
+	replaceNativeForTest(t, &native.MaaResourceAddSink, func(_ uintptr, _ native.MaaEventCallback, id uintptr) int64 {
+		mu.Lock()
+		registered[42] = id
+		mu.Unlock()
+		close(entered)
+		<-release
+		return 42
+	})
+	replaceNativeForTest(t, &native.MaaResourceClearSinks, func(uintptr) {
+		mu.Lock()
+		clear(registered)
+		mu.Unlock()
+	})
+	replaceNativeForTest(t, &native.MaaResourceRemoveSink, func(_ uintptr, id int64) {
+		mu.Lock()
+		delete(registered, id)
+		mu.Unlock()
+	})
+	addDone := make(chan int64, 1)
+	go func() { addDone <- res.AddSink(nil) }()
+	jobConcurrencyAwait(t, entered)
+	clearStarted, clearDone := make(chan struct{}), make(chan struct{})
+	go func() { close(clearStarted); res.ClearSinks(); close(clearDone) }()
+	jobConcurrencyAwait(t, clearStarted)
+	unblock()
+	require.EqualValues(t, 42, jobConcurrencyAwait(t, addDone))
+	jobConcurrencyAwait(t, clearDone)
+	res.RemoveSink(42)
+	res.RemoveSink(42)
+	mu.Lock()
+	remaining := len(registered)
+	mu.Unlock()
+	require.Zero(t, remaining)
+	store.ResStore.Update(res.handle, func(v *store.ResStoreValue) { require.Empty(t, v.SinkIDToEventCallbackID) })
+	require.Equal(t, before, eventCallbackCount())
 }
 
 func TestResource_ResourceLoadingSinkEvents(t *testing.T) {

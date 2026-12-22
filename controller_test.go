@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unsafe"
@@ -634,6 +635,65 @@ func TestController_GetResolution_RawVersusScaled(t *testing.T) {
 	require.Equal(t, int32(720), height)
 }
 
+func TestController_CloseBarrier(t *testing.T) {
+	t.Run("InvalidJobRepostsBarrier", func(t *testing.T) {
+		const handle = uintptr(876543)
+		initControllerStore(handle)
+		ctrl := newOwnedController(handle)
+		var destroyed, posts atomic.Int32
+		var accepting atomic.Bool
+		var barrierStatus atomic.Int32
+		barrierStatus.Store(int32(StatusRunning))
+		replaceNativeForTest(t, &native.MaaControllerDestroy, func(uintptr) { destroyed.Add(1) })
+		replaceNativeForTest(t, &native.MaaControllerStatus, func(_ uintptr, id int64) int32 {
+			if id != 1 {
+				return barrierStatus.Load()
+			}
+			return int32(StatusInvalid)
+		})
+		replaceNativeForTest(t, &native.MaaControllerPostInactive, func(uintptr) int64 {
+			posts.Add(1)
+			if accepting.Load() {
+				return int64(posts.Load()) + 1
+			}
+			return 0
+		})
+		job := newJob(1, ctrl.status, ctrl.wait, ctrl.state)
+		require.Equal(t, StatusInvalid, job.Status())
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.Zero(t, destroyed.Load())
+		accepting.Store(true)
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.EqualValues(t, 2, posts.Load())
+		barrierStatus.Store(int32(StatusInvalid))
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.EqualValues(t, 3, posts.Load(), "an invalidated barrier must be reposted")
+		barrierStatus.Store(int32(StatusSuccess))
+		require.NoError(t, ctrl.Destroy())
+		require.NoError(t, ctrl.Destroy())
+		require.EqualValues(t, 1, destroyed.Load())
+	})
+
+	t.Run("StopInvalidatesCompletedBarrier", func(t *testing.T) {
+		const handle = uintptr(876544)
+		initControllerStore(handle)
+		ctrl := newOwnedController(handle)
+		var posts atomic.Int32
+		replaceNativeForTest(t, &native.MaaControllerDestroy, func(uintptr) {})
+		replaceNativeForTest(t, &native.MaaControllerStatus, func(uintptr, int64) int32 { return int32(StatusSuccess) })
+		replaceNativeForTest(t, &native.MaaControllerPostInactive, func(uintptr) int64 { return int64(posts.Add(1)) })
+		ctrl.state.markJobsUncertain()
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		// A subsequent stop invalidates the first completed barrier's proof.
+		ctrl.state.markJobsUncertain()
+		require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+		require.EqualValues(t, 2, posts.Load())
+		require.NoError(t, ctrl.Destroy())
+	})
+}
+
 func TestNewIOSController_ValidationAndNativeFailure(t *testing.T) {
 	calls := 0
 	replaceNativeForTest(t, &native.MaaIOSControllerCreate, func(udid string, methods uint64, connection int32, config string) uintptr {
@@ -874,11 +934,45 @@ func TestNewCustomController_Nil(t *testing.T) {
 	})
 }
 
+func TestCustomController_CreateFailureRollsBack(t *testing.T) {
+	customControllerCallbacksAgentsMutex.RLock()
+	before := len(customControllerCallbacksAgents)
+	customControllerCallbacksAgentsMutex.RUnlock()
+	replaceNativeForTest(t, &native.MaaCustomControllerCreateV2, func(unsafe.Pointer, uintptr, uint32, uint64) uintptr { return 0 })
+	for range 2 {
+		ctrl, err := NewBlankController()
+		require.Error(t, err)
+		require.Nil(t, ctrl)
+	}
+	customControllerCallbacksAgentsMutex.RLock()
+	after := len(customControllerCallbacksAgents)
+	customControllerCallbacksAgentsMutex.RUnlock()
+	require.Equal(t, before, after)
+}
+
 // TestNewRecordController_Nil pins the nil-guard contract.
 func TestNewRecordController_Nil(t *testing.T) {
 	requireControllerCreateFailure(t, func() (*Controller, error) {
 		return NewRecordController(nil, "/tmp/unused.jsonl")
 	})
+}
+
+func TestRecordController_RemainsValidAfterExternalInnerViewExpires(t *testing.T) {
+	inner, err := NewBlankController()
+	require.NoError(t, err)
+	defer func() { require.NoError(t, inner.Destroy()) }()
+
+	external := &Controller{handle: inner.handle, state: newExternalHandleState(inner.handle)}
+	recordingPath := filepath.Join(t.TempDir(), "recording.jsonl")
+	recorded, err := NewRecordController(external, recordingPath)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, recorded.Destroy()) }()
+
+	external.state.expire()
+	_, err = external.GetInfo()
+	require.ErrorIs(t, err, ErrClosed)
+	_, err = recorded.GetInfo()
+	require.NoError(t, err)
 }
 
 func TestNewCustomControllerFromLibrary_NULRejectedBeforeNative(t *testing.T) {

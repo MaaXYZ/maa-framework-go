@@ -891,3 +891,83 @@ func TestTasker_ShellActionOutput_PreservesBytes(t *testing.T) {
 		})
 	}
 }
+
+func TestTasker_StopMarksBoundOwnersUncertain(t *testing.T) {
+	res, err := NewResource()
+	require.NoError(t, err)
+	ctrl, err := NewBlankController()
+	require.NoError(t, err)
+	tasker, err := NewTasker()
+	require.NoError(t, err)
+	require.NoError(t, tasker.BindResource(res))
+	require.NoError(t, tasker.BindController(ctrl))
+	replaceNativeForTest(t, &native.MaaTaskerPostStop, func(uintptr) int64 { return 42 })
+	replaceNativeForTest(t, &native.MaaTaskerStatus, func(uintptr, int64) int32 { return int32(StatusSuccess) })
+	_, err = tasker.PostStop()
+	require.NoError(t, err)
+	for _, state := range []*handleState{res.state, ctrl.state} {
+		state.mu.Lock()
+		uncertain := state.jobsUncertain
+		state.mu.Unlock()
+		require.True(t, uncertain)
+	}
+	require.NoError(t, tasker.Destroy())
+	require.NoError(t, res.Destroy())
+	// The real controller executes the close barrier asynchronously.
+	require.ErrorIs(t, ctrl.Destroy(), ErrInUse)
+	require.Eventually(t, func() bool { return ctrl.Destroy() == nil }, jobConcurrencyTimeout, jobReapInterval/10)
+}
+
+func TestTasker_ConcurrentBindingGetters(t *testing.T) {
+	tasker, err := NewTasker()
+	require.NoError(t, err)
+	resources := make([]*Resource, 2)
+	controllers := make([]*Controller, 2)
+	for i := range 2 {
+		resources[i], err = NewResource()
+		require.NoError(t, err)
+		controllers[i], err = NewBlankController()
+		require.NoError(t, err)
+	}
+	require.NoError(t, tasker.BindResource(resources[0]))
+	require.NoError(t, tasker.BindController(controllers[0]))
+	stop := make(chan struct{})
+	unblock := jobConcurrencyRelease(stop)
+	defer unblock()
+	done := make(chan bool, 1)
+	ready := make(chan struct{})
+	go func() {
+		close(ready)
+		ok := true
+		for {
+			select {
+			case <-stop:
+				done <- ok
+				return
+			default:
+				res, ctrl := tasker.GetResource(), tasker.GetController()
+				ok = ok && res != nil && ctrl != nil
+				if res != nil {
+					ok = ok && res.handle == res.state.handle &&
+						(res.state == resources[0].state || res.state == resources[1].state) && !res.owned
+				}
+				if ctrl != nil {
+					ok = ok && ctrl.handle == ctrl.state.handle &&
+						(ctrl.state == controllers[0].state || ctrl.state == controllers[1].state) && !ctrl.owned
+				}
+			}
+		}
+	}()
+	jobConcurrencyAwait(t, ready)
+	for i := range 100 {
+		require.NoError(t, tasker.BindResource(resources[i%2]))
+		require.NoError(t, tasker.BindController(controllers[i%2]))
+	}
+	unblock()
+	require.True(t, jobConcurrencyAwait(t, done))
+	require.NoError(t, tasker.Destroy())
+	for i := range 2 {
+		require.NoError(t, resources[i].Destroy())
+		require.NoError(t, controllers[i].Destroy())
+	}
+}

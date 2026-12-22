@@ -181,3 +181,25 @@ func readTestLog(path string) string {
 	}
 	return string(data)
 }
+
+func replaceNativeForTest[T any](t *testing.T, target *T, replacement T) func() {
+	t.Helper()
+	original := *target
+	*target = replacement
+	restored := false
+	restore := func() {
+		if restored {
+			return
+		}
+		restored = true
+		*target = original
+	}
+	t.Cleanup(restore)
+	return restore
+}
+
+func eventCallbackCount() int {
+	eventCallbacksMutex.RLock()
+	defer eventCallbacksMutex.RUnlock()
+	return len(eventCallbacks)
+}

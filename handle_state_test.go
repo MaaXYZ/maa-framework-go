@@ -693,3 +693,53 @@ func TestBorrowedBoundary_ContextBackedViewsExpire(t *testing.T) {
 	require.Nil(t, tasker.GetResource())
 	require.Equal(t, before, nativeCalls.Load(), "invalidated views must not reach native code")
 }
+
+func TestResourceAndController_DestroyRejectsActiveJob(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		terminal Status
+		setup    func(*testing.T) (func() error, func(Status))
+	}{
+		{
+			name:     "ResourcePending",
+			terminal: StatusSuccess,
+			setup: func(t *testing.T) (func() error, func(Status)) {
+				res, err := NewResource()
+				require.NoError(t, err)
+				var status atomic.Int32
+				status.Store(int32(StatusPending))
+				replaceNativeForTest(t, &native.MaaResourcePostBundle, func(uintptr, string) int64 { return 43 })
+				replaceNativeForTest(t, &native.MaaResourceStatus, func(uintptr, int64) int32 { return status.Load() })
+
+				job, err := res.PostBundle("unused")
+				require.NoError(t, err)
+				require.NoError(t, job.Error())
+				return res.Destroy, func(s Status) { status.Store(int32(s)) }
+			},
+		},
+		{
+			name:     "ControllerRunning",
+			terminal: StatusFailure,
+			setup: func(t *testing.T) (func() error, func(Status)) {
+				ctrl, err := NewBlankController()
+				require.NoError(t, err)
+				var status atomic.Int32
+				status.Store(int32(StatusRunning))
+				replaceNativeForTest(t, &native.MaaControllerPostConnection, func(uintptr) int64 { return 44 })
+				replaceNativeForTest(t, &native.MaaControllerStatus, func(uintptr, int64) int32 { return status.Load() })
+
+				job, err := ctrl.PostConnect()
+				require.NoError(t, err)
+				require.NoError(t, job.Error())
+				return ctrl.Destroy, func(s Status) { status.Store(int32(s)) }
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			destroy, setStatus := tc.setup(t)
+			require.ErrorIs(t, destroy(), ErrInUse)
+			setStatus(tc.terminal)
+			require.NoError(t, destroy())
+		})
+	}
+}
