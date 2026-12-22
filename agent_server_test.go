@@ -4,15 +4,40 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/MaaXYZ/maa-framework-go/v4/internal/native"
 	"github.com/stretchr/testify/require"
 )
 
-func TestAgentServer_ConcurrentShutDownCallsNativeOnce(t *testing.T) {
+const agentServerStartupProbe = 50 * time.Millisecond
+
+type agentServerSinkCase struct {
+	name   string
+	target *func(native.MaaEventCallback, uintptr) int64
+	add    func() int64
+}
+
+var agentServerSinkCases = []agentServerSinkCase{
+	{"Resource", &native.MaaAgentServerAddResourceSink, func() int64 { return AgentServerAddResourceSink(nil) }},
+	{"Controller", &native.MaaAgentServerAddControllerSink, func() int64 { return AgentServerAddControllerSink(nil) }},
+	{"Tasker", &native.MaaAgentServerAddTaskerSink, func() int64 { return AgentServerAddTaskerSink(nil) }},
+	{"Context", &native.MaaAgentServerAddContextSink, func() int64 { return AgentServerAddContextSink(nil) }},
+}
+
+// prepareAgentServerState sets the Agent Server lifecycle phase for a test and
+// restores the previous phase afterward. Tests using it must not run in
+// parallel with tests that touch the Agent Server globals.
+func prepareAgentServerState(t *testing.T, phase agentServerPhase) {
+	t.Helper()
+
 	originalPhase := agentServerState.Load()
-	agentServerState.Store(uint32(agentServerStopped))
 	t.Cleanup(func() { agentServerState.Store(originalPhase) })
+	agentServerState.Store(uint32(phase))
+}
+
+func TestAgentServer_ConcurrentShutDownCallsNativeOnce(t *testing.T) {
+	prepareAgentServerState(t, agentServerStopped)
 
 	var startupCalls, shutdownCalls atomic.Int64
 	replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool {
@@ -57,9 +82,7 @@ func TestAgentServer_ConcurrentShutDownCallsNativeOnce(t *testing.T) {
 // The invariant is asserted through sequence stamps: whenever both native
 // calls run in an iteration, startup must have run before shutdown.
 func TestAgentServer_StartUpGuardAgainstRacingShutDown(t *testing.T) {
-	originalPhase := agentServerState.Load()
-	agentServerState.Store(uint32(agentServerStopped))
-	t.Cleanup(func() { agentServerState.Store(originalPhase) })
+	prepareAgentServerState(t, agentServerStopped)
 
 	var seq, startupSeq, shutdownSeq atomic.Int64
 	replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool {
@@ -109,19 +132,9 @@ func TestAgentServer_StartUpGuardAgainstRacingShutDown(t *testing.T) {
 }
 
 func TestAgentServer_ConfigurationBoundary(t *testing.T) {
-	originalPhase := agentServerState.Load()
-	agentServerState.Store(uint32(agentServerStopped))
-	t.Cleanup(func() { agentServerState.Store(originalPhase) })
-	for _, tc := range []struct {
-		name   string
-		target *func(native.MaaEventCallback, uintptr) int64
-		add    func() int64
-	}{
-		{"Resource", &native.MaaAgentServerAddResourceSink, func() int64 { return AgentServerAddResourceSink(nil) }},
-		{"Controller", &native.MaaAgentServerAddControllerSink, func() int64 { return AgentServerAddControllerSink(nil) }},
-		{"Tasker", &native.MaaAgentServerAddTaskerSink, func() int64 { return AgentServerAddTaskerSink(nil) }},
-		{"Context", &native.MaaAgentServerAddContextSink, func() int64 { return AgentServerAddContextSink(nil) }},
-	} {
+	prepareAgentServerState(t, agentServerStopped)
+
+	for _, tc := range agentServerSinkCases {
 		t.Run(tc.name, func(t *testing.T) {
 			before := eventCallbackCount()
 			calls := 0
@@ -136,6 +149,7 @@ func TestAgentServer_ConfigurationBoundary(t *testing.T) {
 			require.Equal(t, 2, calls)
 		})
 	}
+	agentServerState.Store(uint32(agentServerRunningAttached))
 	require.ErrorIs(t, AgentServerRegisterCustomAction("busy", nil), ErrInUse)
 	require.ErrorIs(t, AgentServerRegisterCustomRecognition("busy", nil), ErrInUse)
 	replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool { return false })
@@ -148,8 +162,8 @@ func TestAgentServer_ConfigurationBoundary(t *testing.T) {
 }
 
 func TestAgentServer_ShutDownIsTerminal(t *testing.T) {
-	originalPhase := agentServerState.Load()
-	t.Cleanup(func() { agentServerState.Store(originalPhase) })
+	prepareAgentServerState(t, agentServerStopped)
+
 	for _, tc := range []struct {
 		name  string
 		phase agentServerPhase
@@ -171,13 +185,8 @@ func TestAgentServer_ShutDownIsTerminal(t *testing.T) {
 				configurationCalls++
 				return false
 			})
-			for _, target := range []*func(native.MaaEventCallback, uintptr) int64{
-				&native.MaaAgentServerAddResourceSink,
-				&native.MaaAgentServerAddControllerSink,
-				&native.MaaAgentServerAddTaskerSink,
-				&native.MaaAgentServerAddContextSink,
-			} {
-				replaceNativeForTest(t, target, func(native.MaaEventCallback, uintptr) int64 {
+			for _, sink := range agentServerSinkCases {
+				replaceNativeForTest(t, sink.target, func(native.MaaEventCallback, uintptr) int64 {
 					configurationCalls++
 					return 0
 				})
@@ -203,9 +212,8 @@ func TestAgentServer_ShutDownIsTerminal(t *testing.T) {
 }
 
 func TestAgentServer_CustomReplacement(t *testing.T) {
-	phase := agentServerState.Load()
-	agentServerState.Store(uint32(agentServerStopped))
-	defer agentServerState.Store(phase)
+	prepareAgentServerState(t, agentServerStopped)
+
 	for _, tc := range []struct {
 		name     string
 		register func(string) error
@@ -243,7 +251,7 @@ func TestAgentServer_CustomReplacement(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			name := t.Name()
-			defer func() { tc.remove(tc.ids[name]); delete(tc.ids, name) }()
+			t.Cleanup(func() { tc.remove(tc.ids[name]); delete(tc.ids, name) })
 			accept := true
 			var attempted uint64
 			tc.stub(t, func(id uintptr) bool { attempted = uint64(id); return accept })
@@ -264,11 +272,13 @@ func TestAgentServer_CustomReplacement(t *testing.T) {
 }
 
 func TestAgentServer_ConfigurationBeforeStartUp(t *testing.T) {
-	phase := agentServerState.Load()
-	agentServerState.Store(uint32(agentServerStopped))
-	defer agentServerState.Store(phase)
+	prepareAgentServerState(t, agentServerStopped)
 	name := t.Name()
-	defer func() { unregisterCustomAction(agentServerActionIDs[name]); delete(agentServerActionIDs, name) }()
+	t.Cleanup(func() {
+		unregisterCustomAction(agentServerActionIDs[name])
+		delete(agentServerActionIDs, name)
+	})
+
 	entered, release := make(chan struct{}), make(chan struct{})
 	unblock := jobConcurrencyRelease(release)
 	defer unblock()
@@ -277,19 +287,44 @@ func TestAgentServer_ConfigurationBeforeStartUp(t *testing.T) {
 		<-release
 		return true
 	})
+
+	startupCalled := make(chan struct{}, 1)
 	committed := make(chan bool, 1)
 	replaceNativeForTest(t, &native.MaaAgentServerStartUp, func(string) bool {
+		startupCalled <- struct{}{}
 		committed <- agentServerActionIDs[name] != 0
 		return true
 	})
+
 	registered, started := make(chan error, 1), make(chan error, 1)
 	go func() {
 		registered <- AgentServerRegisterCustomAction(name, CustomActionFunc(func(*Context, *CustomActionArg) bool { return true }))
 	}()
 	jobConcurrencyAwait(t, entered)
-	go func() { started <- AgentServerStartUp(name) }()
+
+	startupStarted := make(chan struct{})
+	go func() {
+		close(startupStarted)
+		started <- AgentServerStartUp(name)
+	}()
+	jobConcurrencyAwait(t, startupStarted)
+
+	// StartUp must wait for the in-flight registration to commit before
+	// entering native startup. If it reaches native startup while registration
+	// is still blocked, the configuration mutex is not serializing the two calls.
+	prematureStartup := false
+	select {
+	case <-startupCalled:
+		prematureStartup = true
+	case <-time.After(agentServerStartupProbe):
+	}
+
 	unblock()
-	require.NoError(t, jobConcurrencyAwait(t, registered))
-	require.NoError(t, jobConcurrencyAwait(t, started))
-	require.True(t, jobConcurrencyAwait(t, committed))
+	registerErr := jobConcurrencyAwait(t, registered)
+	startErr := jobConcurrencyAwait(t, started)
+	seenCommitted := jobConcurrencyAwait(t, committed)
+	require.NoError(t, registerErr)
+	require.NoError(t, startErr)
+	require.False(t, prematureStartup, "native startup ran before configuration finished")
+	require.True(t, seenCommitted, "native startup did not observe the committed custom action")
 }
