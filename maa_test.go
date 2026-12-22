@@ -297,6 +297,42 @@ func TestWithPluginPaths(t *testing.T) {
 	require.Empty(t, *cfg.PluginPaths)
 }
 
+func TestWithJSONEncoderNilPanics(t *testing.T) {
+	require.Panics(t, func() {
+		_ = WithJSONEncoder(nil)
+	})
+}
+
+func TestWithJSONDecoderNilPanics(t *testing.T) {
+	require.Panics(t, func() {
+		_ = WithJSONDecoder(nil)
+	})
+}
+
+func TestWithJSONEncoderAndDecoderOptionApply(t *testing.T) {
+	enc := JSONEncoder(func(v any) ([]byte, error) {
+		return []byte("enc"), nil
+	})
+	dec := JSONDecoder(func(data []byte, v any) error {
+		return nil
+	})
+
+	cfg := initConfig{}
+	WithJSONEncoder(enc)(&cfg)
+	WithJSONDecoder(dec)(&cfg)
+
+	require.NotNil(t, cfg.JSONEncoder)
+	require.NotNil(t, cfg.JSONDecoder)
+
+	gotEnc := cfg.JSONEncoder
+	gotDec := cfg.JSONDecoder
+
+	b, err := gotEnc(1)
+	require.NoError(t, err)
+	require.Equal(t, []byte("enc"), b)
+	require.NoError(t, gotDec([]byte("x"), new(any)))
+}
+
 func TestLoadPlugin(t *testing.T) {
 	err := LoadPlugin("./test/maa-nonexistent-plugin")
 	require.Equal(t, ErrLoadPlugin, err)

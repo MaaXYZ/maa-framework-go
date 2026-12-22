@@ -21,6 +21,12 @@ func durationPointer(value time.Duration) *time.Duration {
 	return &value
 }
 
+func resetJSONCodecForTest(t *testing.T) {
+	t.Helper()
+	ResetJSONCodec()
+	t.Cleanup(ResetJSONCodec)
+}
+
 func requireControllerCreateFailure(t *testing.T, create func() (*Controller, error)) {
 	t.Helper()
 	ctrl, err := create()
